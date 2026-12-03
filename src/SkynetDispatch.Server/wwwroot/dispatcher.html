@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SKYNET Dispatcher</title>
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/map.css">
+    <link rel="stylesheet" href="css/terminal.css">
+    <link rel="stylesheet" href="css/globe.css">
+    <link rel="stylesheet" href="css/workspace.css">
+    <link rel="stylesheet" href="css/hud.css">
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "/js/vendor/three/three.module.min.js",
+            "three/addons/": "/js/vendor/three/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <header class="bar">
+        <strong>SKYNET</strong>
+        <span>Dispatcher console</span>
+        <span class="spacer"></span>
+        <span id="who" class="muted"></span>
+        <button id="logout" type="button">Sign out</button>
+    </header>
+
+    <main class="console">
+        <section class="mapwrap">
+            <nav class="workspace-bar" aria-label="Workspace">
+                <button id="ws-map" type="button" class="pill active">Map</button>
+                <button id="ws-schedule" type="button" class="pill">Schedule <span id="ws-schedule-count" class="count"></span></button>
+            </nav>
+
+            <div id="stage" class="stage">
+                <canvas id="map"></canvas>
+                <div id="globe-wrap" class="globe-wrap" hidden>
+                    <canvas id="globe"></canvas>
+                    <canvas id="globe-labels" class="globe-labels"></canvas>
+                </div>
+                <div id="flight-hud" class="flight-hud" role="group" aria-label="Flight HUD"></div>
+                <div class="map-overlay">
+                    <span id="fps">0 FPS</span>
+                    <span>Active flights: <b id="active-count">0</b></span>
+                    <span id="link-state">Connecting</span>
+                </div>
+                <div class="view-switch">
+                    <button id="view-2d" type="button" class="small active">2D map</button>
+                    <button id="view-3d" type="button" class="small">3D globe</button>
+                    <button id="view-reset" type="button" class="small" hidden>Reset view</button>
+                    <button id="view-follow" type="button" class="small" hidden aria-pressed="false">Follow flight</button>
+                    <span id="view-status" class="view-status"></span>
+                </div>
+                <details class="compass-panel" open>
+                    <summary>Navigation compass</summary>
+                    <canvas id="compass" aria-label="Compass rose comparing planned route direction, nose heading and ground track"></canvas>
+                    <div id="compass-readout" class="compass-readout"></div>
+                </details>
+                <section id="airport-card" class="airport-card" hidden>
+                    <header>
+                        <b id="airport-title"></b>
+                        <button id="airport-close" type="button" class="small">Close</button>
+                    </header>
+                    <div id="airport-meta" class="airport-meta"></div>
+                    <p id="airport-option" class="airport-option" hidden></p>
+                    <ul id="airport-flights" class="airport-flights"></ul>
+                    <p class="muted">Diversion suitability comes from a flight event's response options, not from distance.</p>
+                </section>
+                <div class="map-legend">
+                    <div>
+                        <span><i class="hz-Tornado">T</i>Tornado</span>
+                        <span><i class="hz-AirPocket">A</i>Air pocket</span>
+                        <span><i class="hz-BirdMigration">B</i>Birds</span>
+                        <span><i class="hz-Storm">S</i>Storm</span>
+                    </div>
+                    <div>
+                        <span><i class="ap ap-open"></i>Airport open</span>
+                        <span><i class="ap ap-alt"></i>Alternate</span>
+                        <span><i class="ap ap-closed">&times;</i>Closed</span>
+                        <span><i class="ap ap-option"></i>Response option</span>
+                    </div>
+                </div>
+            </div>
+
+            <section id="schedule" class="schedule" hidden>
+                <header class="schedule-head">
+                    <h2>Schedule</h2>
+                    <div id="schedule-filters" class="pills">
+                        <button type="button" class="pill active" data-filter="all">All <span class="n"></span></button>
+                        <button type="button" class="pill" data-filter="Holding">Holding <span class="n"></span></button>
+                        <button type="button" class="pill" data-filter="Airborne">Airborne <span class="n"></span></button>
+                        <button type="button" class="pill" data-filter="Scheduled">Scheduled <span class="n"></span></button>
+                        <button type="button" class="pill" data-filter="Delayed">Delayed <span class="n"></span></button>
+                        <button type="button" class="pill" data-filter="Landed">Landed <span class="n"></span></button>
+                    </div>
+                    <select id="schedule-airport" aria-label="Airport filter"><option value="">All airports</option></select>
+                    <input id="schedule-search" type="search" placeholder="Callsign" aria-label="Callsign search">
+                </header>
+                <h3>Departures in the next 30 minutes</h3>
+                <div id="horizon" class="horizon"></div>
+                <div class="schedule-table scroll-x">
+                    <table class="grid">
+                        <thead><tr><th>Callsign</th><th>Route</th><th>Departure</th><th>Status</th><th>Progress</th><th>Crew</th><th></th></tr></thead>
+                        <tbody id="schedule-list"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <footer id="dock" class="dock">
+                <article id="dock-card" class="dock-card"></article>
+                <div id="dock-strip" class="dock-strip"></div>
+            </footer>
+        </section>
+
+        <aside class="side">
+            <nav id="side-tabs" class="side-tabs" aria-label="Panels">
+                <button type="button" class="pill active" data-pane="flight">Flight</button>
+                <button type="button" class="pill" data-pane="alerts">Alerts <span id="alerts-badge" class="count" hidden></span></button>
+                <button type="button" class="pill" data-pane="ops">Operations</button>
+            </nav>
+
+            <div class="pane" data-pane="flight">
+                <section class="panel terminal" id="terminal"></section>
+            </div>
+
+            <div class="pane" data-pane="alerts" hidden>
+                <section class="panel">
+                    <h2>Alerts and events</h2>
+                    <ul class="feed" id="feed"></ul>
+                </section>
+                <section class="panel">
+                    <h2>Co-workers online</h2>
+                    <ul class="people" id="coworkers"></ul>
+                </section>
+            </div>
+
+            <div class="pane" data-pane="ops" hidden>
+                <section class="panel">
+                    <h2>New flight</h2>
+                    <form id="create-form" class="form-grid">
+                        <div><label for="callsign">Callsign</label><input id="callsign" name="callsign" required></div>
+                        <div><label for="aircraft">Aircraft</label><select id="aircraft" name="aircraft" required></select></div>
+                        <div><label for="origin">Origin</label><select id="origin" name="origin" required></select></div>
+                        <div><label for="destination">Destination</label><select id="destination" name="destination" required></select></div>
+                        <div class="full"><label for="pilot">Pilot</label><select id="pilot" name="pilot"></select></div>
+                        <div class="full"><label for="departure">Scheduled departure</label><input id="departure" name="departure" type="datetime-local" required></div>
+                        <div class="full form-actions"><button class="primary" type="submit">Create flight</button></div>
+                    </form>
+                </section>
+
+                <section class="panel">
+                    <h2>Simulation controls</h2>
+                    <p class="muted">Act on the selected flight.</p>
+                    <div class="form-grid">
+                        <div>
+                            <label for="sim-event">Flight event</label>
+                            <select id="sim-event">
+                                <option>MedicalEmergency</option>
+                                <option>TechnicalFault</option>
+                                <option>SevereWeather</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="sim-hazard">Hazard ahead</label>
+                            <select id="sim-hazard">
+                                <option>Storm</option>
+                                <option>Tornado</option>
+                                <option>AirPocket</option>
+                                <option>BirdMigration</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button id="sim-event-run" type="button">Trigger event</button>
+                        <button id="sim-hazard-run" type="button">Spawn hazard</button>
+                    </div>
+                </section>
+            </div>
+        </aside>
+    </main>
+
+    <div id="toast"></div>
+    <script src="js/api.js"></script>
+    <script src="js/signalr-client.js"></script>
+    <script src="js/world-data.js"></script>
+    <script src="js/map-renderer.js"></script>
+    <script src="js/compass-rose.js"></script>
+    <script src="js/flight-hud.js"></script>
+    <script src="js/follow-controls.js"></script>
+    <script src="js/dispatcher.js"></script>
+</body>
+</html>

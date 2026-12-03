@@ -1,0 +1,102 @@
+/* Flight HUD shown in the globe's follow (chase) view. See js/flight-hud.js. */
+
+.flight-hud {
+    /* Leaves room for the view switch (top), the legend (bottom) and the compass panel (right). */
+    --hud-right: 272px;
+    position: absolute;
+    top: 54px;
+    left: 12px;
+    right: var(--hud-right);
+    bottom: 84px;
+    font-size: 12px;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.4s ease, visibility 0s linear 0.4s;
+}
+
+.flight-hud.on {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.4s ease;
+}
+
+#flight-hud > canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* Compass panel collapsed: use the space. Browsers without :has() keep the safe default above. */
+.stage:has(.compass-panel:not([open])) .flight-hud { --hud-right: 12px; }
+
+@media (max-width: 1100px) {
+    .flight-hud { --hud-right: 222px; }
+}
+
+.hud-id {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    max-width: 46%;
+    padding: 4px 9px;
+    background: rgba(8, 14, 20, 0.72);
+    border: 1px solid var(--line, #1f2d3b);
+    border-radius: var(--radius, 6px);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.hud-callsign { font-size: 16px; color: #ffffff; letter-spacing: 0.03em; }
+.hud-route { color: #9fb3c6; overflow: hidden; text-overflow: ellipsis; }
+
+.hud-link {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 3px 10px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    background: rgba(8, 14, 20, 0.72);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    font-size: 11px;
+}
+
+.hud-link.live { color: var(--accent, #3fd0a0); }
+.hud-link.stale { color: var(--warn, #f0b429); }
+.hud-link.lost, .hud-link.none { color: var(--danger, #ef5b5b); }
+
+.hud-note {
+    position: absolute;
+    top: 36px;
+    left: 0;
+    max-width: 30%;
+    padding: 4px 8px;
+    background: rgba(8, 14, 20, 0.78);
+    border: 1px solid var(--warn, #f0b429);
+    border-radius: var(--radius, 6px);
+    color: var(--warn, #f0b429);
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.hud-note[hidden] { display: none; }
+
+.hud-hint {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    text-align: center;
+    color: #6d8296;
+    font-size: 11px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flight-hud, .flight-hud.on { transition: none; }
+}

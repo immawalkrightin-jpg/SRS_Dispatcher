@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SKYNET Dispatch</title>
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+    <div class="login-wrap">
+        <form id="login-form" class="panel login-card" autocomplete="off">
+            <h1>SKYNET</h1>
+            <p class="muted">Flight operations dispatch</p>
+            <label for="username">Username</label>
+            <input id="username" name="username" required autofocus>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" required>
+            <button class="primary" type="submit">Sign in</button>
+            <p id="message" class="error"></p>
+        </form>
+    </div>
+    <script src="js/api.js"></script>
+    <script src="js/login.js"></script>
+</body>
+</html>

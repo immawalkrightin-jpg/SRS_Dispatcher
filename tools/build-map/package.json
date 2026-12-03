@@ -1,0 +1,12 @@
+{
+  "name": "skynet-map-builder",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build-map.mjs"
+  },
+  "dependencies": {
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  }
+}

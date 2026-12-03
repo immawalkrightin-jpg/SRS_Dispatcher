@@ -1,0 +1,13 @@
+{
+  "name": "skynet-vendor-three",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Copies a pinned Three.js build into wwwroot/js/vendor/three so the dispatcher runs offline.",
+  "type": "module",
+  "scripts": {
+    "vendor": "node vendor-three.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  }
+}

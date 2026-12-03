@@ -1,0 +1,145 @@
+/* 3D globe view, view switch and navigation compass (Milestone 14). */
+
+.globe-wrap {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background: #05080c;
+}
+
+.globe-wrap canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: block;
+}
+
+#globe { cursor: grab; touch-action: none; }
+
+.globe-labels { pointer-events: none; }
+
+.view-switch {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    background: rgba(14, 21, 29, 0.85);
+    border: 1px solid var(--line, #22313f);
+    border-radius: var(--radius, 6px);
+    font-size: 12px;
+}
+
+.view-switch button.active {
+    border-color: #4aa8ff;
+    color: #ffffff;
+}
+
+.view-status {
+    max-width: 280px;
+    color: #8aa0b4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.compass-panel {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    width: 252px;
+    padding: 6px 8px 8px;
+    background: rgba(14, 21, 29, 0.88);
+    border: 1px solid var(--line, #22313f);
+    border-radius: var(--radius, 6px);
+    font-size: 12px;
+}
+
+.compass-panel summary {
+    cursor: pointer;
+    color: #b4c6d8;
+    font-weight: 600;
+    user-select: none;
+}
+
+.compass-panel canvas {
+    display: block;
+    width: 236px;
+    height: 236px;
+    margin: 6px auto;
+}
+
+.compass-readout { display: grid; gap: 3px; }
+
+.compass-row {
+    display: grid;
+    grid-template-columns: 92px 52px 1fr;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.compass-label { color: #8aa0b4; }
+
+.compass-row b { font-variant-numeric: tabular-nums; }
+
+.compass-note { color: #6d8296; font-size: 11px; }
+
+.compass-row.planned b, .compass-row.planned .compass-label { color: #4aa8ff; }
+.compass-row.heading b, .compass-row.heading .compass-label { color: #3fd0a0; }
+.compass-row.track b, .compass-row.track .compass-label { color: #ff8a3d; }
+
+.airport-card {
+    position: absolute;
+    top: 52px;
+    left: 10px;
+    width: 270px;
+    max-height: calc(100% - 120px);
+    overflow-y: auto;
+    padding: 8px 10px;
+    background: rgba(14, 21, 29, 0.92);
+    border: 1px solid var(--line, #22313f);
+    border-radius: var(--radius, 6px);
+    font-size: 12px;
+}
+
+.airport-card header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.airport-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-bottom: 6px;
+    color: #8aa0b4;
+}
+
+.airport-meta b { color: #dbe7f3; }
+.airport-meta b.closed { color: #ef5b5b; }
+
+.airport-flights {
+    margin: 0 0 6px;
+    padding: 0;
+    list-style: none;
+}
+
+.airport-flights li {
+    padding: 3px 0;
+    border-top: 1px solid var(--line, #22313f);
+    cursor: pointer;
+}
+
+.airport-flights li.muted { cursor: default; }
+.airport-flights li:hover:not(.muted) { background: rgba(74, 168, 255, 0.1); }
+
+@media (max-width: 1100px) {
+    .compass-panel { width: 200px; }
+    .compass-panel canvas { width: 184px; height: 184px; }
+    .compass-row { grid-template-columns: 80px 48px 1fr; }
+}
