@@ -1,0 +1,656 @@
+{
+  "generated": "2026-12-04T23:15:13.179Z",
+  "sources": [
+    {
+      "file": "snow_mountain_pack_05.glb",
+      "primitives": 1,
+      "triangles": 12168,
+      "dropped": [],
+      "variants": [
+        {
+          "id": "snow-mountain-pack-05-0",
+          "anchor": "Mesher_MesherMat_0",
+          "companions": [],
+          "triangles": 12168,
+          "relief": 0.221
+        }
+      ]
+    },
+    {
+      "file": "mountain_low_poly.glb",
+      "primitives": 1,
+      "triangles": 5000,
+      "dropped": [],
+      "variants": [
+        {
+          "id": "mountain-low-poly-0",
+          "anchor": "Object_2",
+          "companions": [],
+          "triangles": 5000,
+          "relief": 0.267
+        }
+      ]
+    },
+    {
+      "file": "grassy_mountains_with_lakes.glb",
+      "primitives": 7,
+      "triangles": 729631,
+      "dropped": [
+        {
+          "name": "Plane_Material.001_0",
+          "tris": 92660,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Plane_Material.001_0",
+          "tris": 114677,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Plane_Material.001_0",
+          "tris": 114208,
+          "reason": "beyond the 4 most pronounced variants"
+        }
+      ],
+      "variants": [
+        {
+          "id": "grassy-mountains-with-lakes-0",
+          "anchor": "Plane_Material.001_0",
+          "companions": [],
+          "triangles": 119738,
+          "relief": 0.12
+        },
+        {
+          "id": "grassy-mountains-with-lakes-1",
+          "anchor": "Plane_Material.001_0",
+          "companions": [],
+          "triangles": 53353,
+          "relief": 0.117
+        },
+        {
+          "id": "grassy-mountains-with-lakes-2",
+          "anchor": "Plane_Material.001_0",
+          "companions": [],
+          "triangles": 119566,
+          "relief": 0.117
+        },
+        {
+          "id": "grassy-mountains-with-lakes-3",
+          "anchor": "Plane_Material.001_0",
+          "companions": [],
+          "triangles": 115429,
+          "relief": 0.11
+        }
+      ]
+    },
+    {
+      "file": "hero_mountain.glb",
+      "primitives": 5,
+      "triangles": 522242,
+      "dropped": [],
+      "variants": [
+        {
+          "id": "hero-mountain-0",
+          "anchor": "Object_2",
+          "companions": [],
+          "triangles": 120554,
+          "relief": 0.173
+        },
+        {
+          "id": "hero-mountain-1",
+          "anchor": "Object_4",
+          "companions": [
+            "Object_5",
+            "Object_6"
+          ],
+          "triangles": 278350,
+          "relief": 0.169
+        },
+        {
+          "id": "hero-mountain-2",
+          "anchor": "Object_3",
+          "companions": [],
+          "triangles": 123338,
+          "relief": 0.083
+        }
+      ]
+    },
+    {
+      "file": "free_mountain.glb",
+      "primitives": 25,
+      "triangles": 1676046,
+      "dropped": [
+        {
+          "name": "Object_25",
+          "tris": 29813,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_12",
+          "tris": 80330,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_19",
+          "tris": 59541,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_18",
+          "tris": 65219,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_8",
+          "tris": 82297,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_21",
+          "tris": 47964,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_9",
+          "tris": 82213,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_14",
+          "tris": 78565,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_17",
+          "tris": 69341,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_26",
+          "tris": 20411,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_23",
+          "tris": 38289,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_6",
+          "tris": 84227,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_10",
+          "tris": 81666,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_16",
+          "tris": 72735,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_24",
+          "tris": 33467,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_13",
+          "tris": 79801,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_15",
+          "tris": 76655,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_4",
+          "tris": 84173,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_7",
+          "tris": 83186,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_5",
+          "tris": 83207,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_3",
+          "tris": 82630,
+          "reason": "beyond the 4 most pronounced variants"
+        }
+      ],
+      "variants": [
+        {
+          "id": "free-mountain-0",
+          "anchor": "Object_11",
+          "companions": [],
+          "triangles": 81472,
+          "relief": 0.204
+        },
+        {
+          "id": "free-mountain-1",
+          "anchor": "Object_22",
+          "companions": [],
+          "triangles": 42689,
+          "relief": 0.204
+        },
+        {
+          "id": "free-mountain-2",
+          "anchor": "Object_2",
+          "companions": [],
+          "triangles": 83008,
+          "relief": 0.204
+        },
+        {
+          "id": "free-mountain-3",
+          "anchor": "Object_20",
+          "companions": [],
+          "triangles": 53147,
+          "relief": 0.204
+        }
+      ]
+    },
+    {
+      "file": "moosstock_mountain_peak_3024_m.glb",
+      "primitives": 23,
+      "triangles": 455670,
+      "dropped": [
+        {
+          "name": "Skybox.001_Material.002_0",
+          "tris": 2042,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_Material.001_0",
+          "tris": 2308,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 21844,
+          "reason": "helper node (sky, camera, light ...)"
+        },
+        {
+          "name": "Skybox.001_moosstock_Model_8_u1_v1_0",
+          "tris": 14440,
+          "reason": "helper node (sky, camera, light ...)"
+        }
+      ],
+      "variants": []
+    },
+    {
+      "file": "rocky_glacier_-_snowy_landscape_-_terrain.glb",
+      "primitives": 7,
+      "triangles": 712818,
+      "dropped": [
+        {
+          "name": "Object_7",
+          "tris": 109897,
+          "reason": "beyond the 4 most pronounced variants"
+        }
+      ],
+      "variants": [
+        {
+          "id": "rocky-glacier-snowy-landscape-terrain-0",
+          "anchor": "Object_2",
+          "companions": [
+            "Object_6",
+            "Object_8"
+          ],
+          "triangles": 298669,
+          "relief": 0.119
+        },
+        {
+          "id": "rocky-glacier-snowy-landscape-terrain-1",
+          "anchor": "Object_3",
+          "companions": [],
+          "triangles": 97778,
+          "relief": 0.119
+        },
+        {
+          "id": "rocky-glacier-snowy-landscape-terrain-2",
+          "anchor": "Object_5",
+          "companions": [],
+          "triangles": 102973,
+          "relief": 0.118
+        },
+        {
+          "id": "rocky-glacier-snowy-landscape-terrain-3",
+          "anchor": "Object_4",
+          "companions": [],
+          "triangles": 103501,
+          "relief": 0.11
+        }
+      ]
+    },
+    {
+      "file": "peak_cliff_mountain_rock.glb",
+      "primitives": 20,
+      "triangles": 991160,
+      "dropped": [
+        {
+          "name": "Object_4",
+          "tris": 52608,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_13",
+          "tris": 49165,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_14",
+          "tris": 51011,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_9",
+          "tris": 49943,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_17",
+          "tris": 58462,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_11",
+          "tris": 53030,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_19",
+          "tris": 51279,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_8",
+          "tris": 51042,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_5",
+          "tris": 54705,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_12",
+          "tris": 48440,
+          "reason": "beyond the 4 most pronounced variants"
+        }
+      ],
+      "variants": [
+        {
+          "id": "peak-cliff-mountain-rock-0",
+          "anchor": "Object_2",
+          "companions": [
+            "Object_7",
+            "Object_15",
+            "Object_20",
+            "Object_6",
+            "Object_16",
+            "Object_21"
+          ],
+          "triangles": 315531,
+          "relief": 1.227
+        },
+        {
+          "id": "peak-cliff-mountain-rock-1",
+          "anchor": "Object_10",
+          "companions": [],
+          "triangles": 56022,
+          "relief": 1.18
+        },
+        {
+          "id": "peak-cliff-mountain-rock-2",
+          "anchor": "Object_18",
+          "companions": [],
+          "triangles": 46537,
+          "relief": 1.171
+        },
+        {
+          "id": "peak-cliff-mountain-rock-3",
+          "anchor": "Object_3",
+          "companions": [],
+          "triangles": 53385,
+          "relief": 1.092
+        }
+      ]
+    },
+    {
+      "file": "desert_cliffs_terrain_scan.glb",
+      "primitives": 21,
+      "triangles": 1999027,
+      "dropped": [
+        {
+          "name": "Object_23",
+          "tris": 191628,
+          "reason": "beyond the 4 most pronounced variants"
+        },
+        {
+          "name": "Object_17",
+          "tris": 1450785,
+          "reason": "beyond the 4 most pronounced variants"
+        }
+      ],
+      "variants": [
+        {
+          "id": "desert-cliffs-terrain-scan-0",
+          "anchor": "Object_22",
+          "companions": [],
+          "triangles": 80705,
+          "relief": 0.334
+        },
+        {
+          "id": "desert-cliffs-terrain-scan-1",
+          "anchor": "Object_11",
+          "companions": [],
+          "triangles": 109131,
+          "relief": 0.327
+        },
+        {
+          "id": "desert-cliffs-terrain-scan-2",
+          "anchor": "Object_20",
+          "companions": [],
+          "triangles": 79641,
+          "relief": 0.324
+        },
+        {
+          "id": "desert-cliffs-terrain-scan-3",
+          "anchor": "Object_18",
+          "companions": [],
+          "triangles": 87137,
+          "relief": 0.301
+        }
+      ]
+    },
+    {
+      "file": "wethumid_desert_-_terrain.glb",
+      "primitives": 7,
+      "triangles": 712818,
+      "dropped": [],
+      "variants": [
+        {
+          "id": "wethumid-desert-terrain-0",
+          "anchor": "Object_2",
+          "companions": [
+            "Object_5",
+            "Object_7",
+            "Object_8"
+          ],
+          "triangles": 395985,
+          "relief": 0.074
+        },
+        {
+          "id": "wethumid-desert-terrain-1",
+          "anchor": "Object_3",
+          "companions": [],
+          "triangles": 104193,
+          "relief": 0.07
+        },
+        {
+          "id": "wethumid-desert-terrain-2",
+          "anchor": "Object_4",
+          "companions": [],
+          "triangles": 103708,
+          "relief": 0.053
+        },
+        {
+          "id": "wethumid-desert-terrain-3",
+          "anchor": "Object_6",
+          "companions": [],
+          "triangles": 108932,
+          "relief": 0.043
+        }
+      ]
+    },
+    {
+      "file": "volcano_terrain__environment.glb",
+      "primitives": 5,
+      "triangles": 557695,
+      "dropped": [
+        {
+          "name": "Volcano_DefaultMaterial_0",
+          "tris": 117948,
+          "reason": "beyond the 4 most pronounced variants"
+        }
+      ],
+      "variants": [
+        {
+          "id": "volcano-terrain-environment-0",
+          "anchor": "Volcano_DefaultMaterial_0",
+          "companions": [],
+          "triangles": 94145,
+          "relief": 0.261
+        },
+        {
+          "id": "volcano-terrain-environment-1",
+          "anchor": "Volcano_DefaultMaterial_0",
+          "companions": [],
+          "triangles": 118418,
+          "relief": 0.256
+        },
+        {
+          "id": "volcano-terrain-environment-2",
+          "anchor": "Volcano_DefaultMaterial_0",
+          "companions": [],
+          "triangles": 107027,
+          "relief": 0.252
+        },
+        {
+          "id": "volcano-terrain-environment-3",
+          "anchor": "Volcano_DefaultMaterial_0",
+          "companions": [],
+          "triangles": 120157,
+          "relief": 0.251
+        }
+      ]
+    },
+    {
+      "file": "terrain_ground1.glb",
+      "skipped": "flat ground tiles, no relief to use as mountains"
+    }
+  ]
+}

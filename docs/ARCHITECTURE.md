@@ -52,13 +52,13 @@ Proposals do not change the active route until dispatcher approval. Pilot accept
 
 ## SignalR and browser flow
 
-`NotificationHub` validates the session token and joins role/user groups. `Notifier` sends all-client, role or user events. The browser's `signalr-client.js` receives events and `dispatcher.js` updates the current UI and passes flight snapshots to `MapRenderer` in `map-renderer.js`. REST requests go through `api.js`.
+`NotificationHub` validates the session token and joins role/user groups. `Notifier` sends all-client, role or user events. The browser's `signalr-client.js` receives events and `dispatcher.js` updates the UI, passes FlightTick snapshots to `MapRenderer` and the active `GlobeView`, and advances `FollowControls`. The selected flight's HUD reads the latest tick plus route and airport details. REST requests go through `api.js`.
 
 The dispatcher handles flight, hazard, event, proposal, message and session events. It does not register handlers for `AnomalySuspected` or `PassengerNotice`, and does not call climate or telemetry endpoints. `dispatcher.html` loads `world-data.js` before `map-renderer.js` for the 2D fallback.
 
 ## Globe and compass frontend
 
-The dispatcher can switch between the 2D canvas and a lazy-loaded Three.js globe. `js/globe/globe-view.js` loads Earth and the shared 787 from `/models`, places flights from `FlightTick`, and draws the selected flight's route from detail waypoints. `js/globe/geo.js` defines the globe coordinate frame and spherical paths. `js/compass-rose.js` compares planned heading, nose heading and ground track for the selected flight. `Program.cs` serves the model directory locally.
+The dispatcher can switch between the 2D canvas and a lazy-loaded Three.js globe. `js/globe/globe-view.js` loads `models/Trial to program earth surface/earth_dispatcher.glb` and the shared 787 from `/models`, places flights from `FlightTick`, and draws the selected flight's route from detail waypoints. The Earth mesh is displaced and sampled by `EarthSurface`; `geo.js` maps WGS84 latitude/longitude into its 100-unit scene frame. `js/compass-rose.js` compares planned heading, nose heading and ground track. `Program.cs` serves the model directory locally.
 
 The import map uses local Three.js files under `wwwroot/js/vendor/three/`; the bundle is present in the current project copy. Before importing the globe module, `dispatcher.js` checks for the bundle and reports a specific error if it is unavailable. Each globe start replaces the WebGL canvas so a disposed or context-lost canvas is not reused. The 2D view is the fallback when globe startup fails or the context is lost. Clicking an airport in either view opens the airport card using `GET /api/airports` and the flight list.
 
@@ -66,12 +66,14 @@ Selecting a flight through a list calls `GlobeView.setSelected`, which animates 
 
 ## Frontend integration status
 
-The active globe still uses globe-view.js, geo.js and the existing Three.js assets. New source drafts are present but are not connected to the active scene: FlightHud is loaded by dispatcher.html but is not created or fed by dispatcher.js; FollowRig, TerrainPatch, EarthSampler, AirportProps and Atmosphere are not imported by globe-view.js.
+The follow HUD, follow controls and close-view scenery are connected in source. `dispatcher.html` loads the follow controls; `dispatcher.js` creates `FlightHud` and `FollowControls`, supplies the selected flight and live state, and passes FlightTick snapshots to the active globe. `globe-view.js` owns `CloseView`, which builds and disposes the follow camera, terrain, atmosphere, airport props and country scenery with the globe lifecycle.
 
-TerrainPatch derives visual land relief from procedural noise and a color-based land/water mask sampled from the Earth image. It does not read elevation data. Real elevation accuracy is outside the current goal. Airport props are generated from airport coordinates and should remain sparse enough to leave most of the local landscape visible.
+`TerrainPatch` uses procedural noise over the displaced Earth surface; `EarthSampler` and `LandMask` estimate land and water from the Earth texture and country geometry. `AirportProps` creates runways and uses a local airport model near the followed aircraft. `LandscapeProps` places sparse imported building sets near populated-place points, avoiding steep ground, coasts and airport approaches. These are illustrative placements, not surveyed airport or city layouts.
 
-FlightRuntime.AltitudeFt currently ramps up over the first 12% and down over the last 12% of route progress. Because this is progress-based rather than distance-based, short-route behavior needs review. The integration work should keep arrivals visibly lower near the airport and avoid sending short trips unnecessarily high.
+Terrain source assets and their sizes are listed in `docs/FRONTEND_ASSESSMENT.md`. `tools/curate-models/curate-models.mjs` and `SceneryLibrary` contain a three-level LOD pipeline, but the generated `models/curated` files are absent and `SceneryLibrary` is not connected to `CloseView`. The running terrain detail is still procedural. `earth-style.js` contains an Earth material shader but is not applied by `GlobeView`.
+
+`FlightStateStore.AltitudeFt` now limits peak altitude using route length and varies the climb/descent fraction with route length. In follow view, `GlobeView` shapes low altitude closer to the ground and samples local relief for clearance. A followed aircraft that lands is retained at its nearby airport until follow ends. These behaviors are confirmed in source only; browser verification remains open.
 
 ## Planned operation
 
-The next implementation step is to connect the HUD, follow camera, local terrain and airport scenery drafts to the existing flight stream and globe lifecycle. Preserve the 2D map, compass, current globe overview and dispatch approval flow. Direct manual aircraft commands and their backend/API contract remain later work. See docs/TODO.md.
+The immediate terrain work is to integrate selected curated mountain and cliff assets through LOD in the close view, keeping the high-detail scenery local to the followed aircraft and retaining procedural terrain as a fallback. The current goal and remaining items are in `docs/TODO.md`. Cesium and online terrain imagery are not part of the current plan.

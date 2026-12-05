@@ -45,6 +45,7 @@ public static class DbSeeder
 
     public static void Seed(SkynetDbContext db, PasswordHasher hasher)
     {
+        RenameLegacyDispatcher(db);
         if (db.Users.Any()) return;
 
         User NewUser(string username, string password, string fullName, UserRole role) => new()
@@ -57,7 +58,7 @@ public static class DbSeeder
 
         db.Users.AddRange(
             NewUser("admin", "admin123", "System Administrator", UserRole.Admin),
-            NewUser("dispatcher1", "dispatch123", "Layla Mansour", UserRole.Dispatcher),
+            NewUser("dispatcher1", "dispatch123", "Adel Reda", UserRole.Dispatcher),
             NewUser("dispatcher2", "dispatch123", "Omar Fathy", UserRole.Dispatcher),
             NewUser("pilot1", "pilot123", "Capt. Karim Adel", UserRole.Pilot),
             NewUser("pilot2", "pilot123", "Capt. Nadia Samir", UserRole.Pilot),
@@ -102,6 +103,18 @@ public static class DbSeeder
         {
             db.Routes.Add(RouteBuilder.Direct(byCode[origin], byCode[destination]));
         }
+        db.SaveChanges();
+    }
+
+    /// <summary>
+    /// Databases created before the display name changed still hold the old seeded name. Only the dispatcher1
+    /// demo account is renamed, and only while it still has the old name; username, role and password are untouched.
+    /// </summary>
+    private static void RenameLegacyDispatcher(SkynetDbContext db)
+    {
+        var legacy = db.Users.FirstOrDefault(u => u.Username == "dispatcher1" && u.FullName == "Layla Mansour");
+        if (legacy == null) return;
+        legacy.FullName = "Adel Reda";
         db.SaveChanges();
     }
 }

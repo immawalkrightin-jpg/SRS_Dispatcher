@@ -1,51 +1,45 @@
 # Project TODO
 
-This is the current work plan. README.md describes the project; PROJECT_STATE.md maps the source and data flow. The current step is to connect the frontend pieces already started.
+This page tracks source status and remaining work. Source integration and runtime verification are recorded separately.
 
-## Present in the running source
+## Present in source
 
 - ASP.NET Core backend, SQLite domain model, authentication, role checks, routing and dispatch workflows.
 - Scheduled departures, runtime restore, in-memory flight simulation and SignalR snapshots.
-- Dispatcher login, 2D map, generated country data, schedule view, filters, flight selection and airport card.
-- Three.js globe with Earth and 787 models, live aircraft, airport markers, hazards, route rails, direction arrows, selection and 2D fallback.
-- Selected-flight camera focus and a Reset view control.
+- Dispatcher login, 2D map, schedule view, filters, flight selection and airport card.
+- Three.js globe with Earth and 787 models, live aircraft, airport markers, hazards, route rails, direction arrows, compass, selection and 2D fallback.
+- Follow control, follow camera and live flight HUD connected to the selected aircraft.
+- Close-view scene connected to the globe lifecycle: displaced Earth sampling, land mask, procedural terrain, atmosphere, airport scenery and sparse country buildings.
+- Airport runways are generated from airport coordinates; a local airport model and several city-building sets are loaded on demand near the followed flight. Country placement is sparse and approximate.
+- Flight altitude uses a route-length-aware peak and approach profile. The close view lowers the visual altitude near arrival and holds a followed aircraft at its airport after the final landed tick.
+- Traffic spreading (`TrafficPlanner`) weights airport pairs, flight levels and departure slots. Separation conflict detection (`ConflictMonitor`) tracks predicted, active and resolved conflicts, with automatic and dispatcher hold/release, a conflict panel, and conflict marks on the 2D map and globe. Spreading is a bias, not a guarantee of collision-free routes.
 - Local Three.js vendor files.
 
-## Frontend drafts not connected yet
+## Current goal: improve Earth terrain detail without loading the source models
 
-- flight-hud.js and hud.css exist. dispatcher.html loads them and contains a HUD element, but dispatcher.js does not create or update a FlightHud.
-- follow-rig.js and the Follow flight button exist, but the globe and dispatcher do not use them.
-- terrain-patch.js, earth-sampler.js, noise.js, airport-props.js and atmosphere.js exist, but globe-view.js does not import or instantiate them.
-- The terrain patch uses procedural noise and the Earth texture as a land/water visual mask. Real-world elevation accuracy and a DEM are not required for this work.
-- Airport props are generated shapes, not airport models. Their placement and scale need to be tuned for the intended close-up view.
+The active Earth is `models/Trial to program earth surface/earth_dispatcher.glb`, a displaced, textured mesh. Follow view overlays a procedural terrain patch. The downloaded mountain and cliff source models are not yet used in the live scene. Relief candidates range from 12.8 MB to 139.7 MB; the separate 8.9 MB `terrain_ground1.glb` is flat and excluded from curation. Loading the original relief files together would defeat the desktop performance goal.
 
-Source presence does not confirm runtime behavior. No build or browser check was performed during this source review.
+The model curation script and `SceneryLibrary` define near, regional and distant LOD variants, but the generated `models/curated` directory is absent and `SceneryLibrary` is not wired into `CloseView`. The Earth styling shader also exists but is not applied. See `docs/FRONTEND_ASSESSMENT.md` for the source asset inventory.
 
-## Next goal: connect the HUD, follow view and local globe scenery
+Next, curate selected mountain and cliff shapes and connect their LODs to close-view scenery. Keep high detail around the followed aircraft, use lighter regional/distant representations farther away, and retain the procedural patch when curated assets are unavailable. Leave broad terrain visible, keep cities sparse, and preserve the Earth coordinate frame and flight/landing placement. Accurate real-world elevation is not a requirement.
 
-Connect the existing frontend drafts to the current dispatcher, Three.js globe and flight data before starting a broad redesign or a new backend control API.
+Open checks:
 
-1. Trace the current selection, FlightTick, flight-detail and globe lifecycle paths. Reuse the actual data and lifecycle rather than adding a parallel state path.
-2. Connect FollowRig to the selected aircraft and the Follow flight control. Entering and leaving follow view should be clear; retain globe reset and ordinary orbit controls. Keep aircraft selection synchronized with the map and schedule.
-3. Instantiate FlightHud and feed it the selected flight's latest tick, connection state and route/airport metadata. Show real fields with units and clear stale, disconnected and missing-position states.
-4. Connect EarthSampler, TerrainPatch and Atmosphere to the existing Earth texture and globe lifecycle. Show local terrain detail in close view and dispose or reuse generated resources correctly. Procedural relief is acceptable; do not block this step on accurate elevation data.
-5. Connect AirportProps to real airport coordinates. Keep airport landmarks at their locations and visible in close view. Use country and land geography to place any broader landscape props on land. Keep buildings sparse and low enough that they do not take over the view; use more only in broad populated areas where the scene needs it. Do not scatter buildings over oceans.
-6. Inspect FlightRuntime.AltitudeFt before changing it. It currently ramps altitude over the first and last 12% of route progress, independent of route length. Make the smallest change needed so arrivals descend toward the airport and short trips do not unnecessarily climb to full cruise. Keep the existing route, status and landing flow intact.
-7. Preserve the 2D map, compass, existing globe appearance at normal zoom, dispatch workflows and approval rules. Do not redesign those parts as part of this integration step.
-8. Check resize, changing or losing selection, reconnects, ending follow view, landing, context loss and disposal. Verify the page and close-up behavior in a browser if available; report exactly what was checked.
-
-## Acceptance
-
-- Selecting a flight and entering follow view tracks that aircraft; leaving follow returns to a usable globe overview.
-- The HUD updates from live ticks for the selected aircraft and clearly reports stale or unavailable data.
-- Close view reveals local terrain and airport landmarks without buildings obscuring most of the landscape.
-- Airport props remain on land and in the expected airport area.
-- Landing and short-route flights are visibly lower near arrival than long cruise flights.
-- The existing 2D map, compass, schedule, airport card and dispatch behavior remain usable.
+- [ ] Follow and exit work from the selected flight, including the F and Escape keys; the camera returns to a usable globe view.
+- [ ] The HUD follows the selected flight and reports connection, stale-data and missing-position states clearly.
+- [ ] The close view shows terrain and country scenery without filling the frame with buildings or placing props over water.
+- [ ] Curated mountain and cliff scenery is requested by view distance/LOD; raw source GLBs are not loaded as a set.
+- [ ] Airport runways and landmarks appear at their airport locations and leave a clear approach and landing area.
+- [ ] Short routes stay lower than long cruise routes; arrivals descend visibly; a followed landed aircraft remains parked until follow ends.
+- [ ] The 2D map, compass, schedule, airport card, ordinary globe view, selection, reset and dispatch approval flow still work.
+- [ ] Resize, reconnect, lost WebGL context, repeated follow/exit and disposal leave no stale scene or broken view.
+- [ ] Conflict detection, the conflict panel, hold/release and the conflict marks work in the 2D map and the globe (including follow view). Whether traffic spreading lowers the number of conflicts over a running session is not yet measured.
 
 ## Later work
 
-- Direct manual flight-control commands and their role/API contract.
-- Automatic traffic conflict detection or avoidance, glowing conflict rails and map conflict zones.
+- Manual flight commands and their role/API contract.
 - Telemetry/anomaly UI, climate display, emergency reroute workflow, pilot/manager/admin pages, automated tests and performance measurement.
+- More detailed target-country and route lighting after the core interactions are connected.
 - Cesium, Cesium ion terrain and Google imagery are not part of the current plan.
+
+No build or browser check was performed during this documentation update.

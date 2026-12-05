@@ -16,6 +16,7 @@ public class SimulationWorker(
     ClimateField climate,
     FaultInjector faults,
     TelemetryService telemetry,
+    ConflictMonitor conflicts,
     Notifier notifier,
     IOptions<SimulationOptions> options,
     ILogger<SimulationWorker> logger) : BackgroundService
@@ -168,6 +169,12 @@ public class SimulationWorker(
             });
         }
 
+        var audit = sp.GetRequiredService<AuditService>();
+        foreach (var change in await conflicts.EvaluateAsync())
+        {
+            await audit.LogAsync(null, change.FlightId, "Conflict." + change.Kind, change.Message);
+        }
+
         var ids = store.ActiveIds();
         if (ids.Count == 0) return;
 
@@ -203,10 +210,34 @@ public class SimulationWorker(
         if (airports.Count < 2 || aircraft.Count == 0) return;
 
         var flights = sp.GetRequiredService<FlightService>();
+
+        // What already occupies corridors, airports, flight levels and departure slots (see TrafficPlanner).
+        var load = new TrafficLoad();
+        var live = await db.Flights.AsNoTracking()
+            .Where(f => f.Status == FlightStatus.Scheduled || f.Status == FlightStatus.Airborne || f.Status == FlightStatus.Holding)
+            .Select(f => new
+            {
+                f.Route.OriginAirportId,
+                f.Route.DestAirportId,
+                OriginLat = f.Route.OriginAirport.Latitude,
+                OriginLon = f.Route.OriginAirport.Longitude,
+                DestLat = f.Route.DestAirport.Latitude,
+                DestLon = f.Route.DestAirport.Longitude,
+                f.DepartureTime,
+                Altitude = f.Briefing != null ? (double)f.Briefing.AltitudeFt : 0.0
+            })
+            .ToListAsync();
+        foreach (var leg in live)
+        {
+            load.Add(new PlannedLeg(leg.OriginAirportId, leg.DestAirportId,
+                new Domain.GeoPoint(leg.OriginLat, leg.OriginLon), new Domain.GeoPoint(leg.DestLat, leg.DestLon),
+                (int)leg.Altitude, leg.DepartureTime));
+        }
+
         int toSpawn = Math.Min(missing, _options.SpawnPerSecond);
         for (int i = 0; i < toSpawn; i++)
         {
-            var flight = generator.GenerateFlight(airports, aircraft, dispatcher.UserId);
+            var flight = generator.GenerateFlight(airports, aircraft, dispatcher.UserId, load);
             if (await db.Flights.AnyAsync(f => f.Callsign == flight.Callsign)) continue;
             aircraft.Remove(flight.Aircraft);
             await flights.ScheduleSimulatedAsync(flight);

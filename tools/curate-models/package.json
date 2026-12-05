@@ -1,0 +1,18 @@
+{
+  "name": "skynet-curate-models",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Curates the heavy terrain, mountain and cliff GLBs in models/ into small LOD variants under models/curated/ for the 3D globe.",
+  "type": "module",
+  "scripts": {
+    "survey": "node --max-old-space-size=8192 curate-models.mjs --dry-run",
+    "curate": "node --max-old-space-size=8192 curate-models.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "meshoptimizer": "1.3.0",
+    "sharp": "0.35.6"
+  }
+}

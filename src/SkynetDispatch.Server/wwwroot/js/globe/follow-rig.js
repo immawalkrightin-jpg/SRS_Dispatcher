@@ -1,16 +1,17 @@
 import * as THREE from 'three';
+import { FOLLOW_SCALE, CLOSE_AIRCRAFT_UNITS } from './model-scale.js';
 
-const MIN_DISTANCE = 0.9;
+const MIN_DISTANCE = 0.9 * FOLLOW_SCALE;      // distances are in aircraft lengths times the follow-view aircraft size
 const MAX_DISTANCE = 40;
-const DEFAULT_DISTANCE = 2.4;
+const DEFAULT_DISTANCE = 2.4 * FOLLOW_SCALE;
 const DEFAULT_PITCH = 0.28;
 const MIN_PITCH = -0.15;
 const MAX_PITCH = 1.45;
 const ENTER_SECONDS = 1.4;
 const EXIT_SECONDS = 1.1;
-const NEAR_MIN = 0.05;
+const NEAR_MIN = 0.05 * FOLLOW_SCALE;
 const NEAR_MAX = 2;
-const MIN_HEIGHT = 0.5;               // above the highest procedural terrain
+const MIN_HEIGHT = 0.3 * CLOSE_AIRCRAFT_UNITS; // above the ground, terrain patch and relief under the camera (CloseView.cameraFloor)
 const LOOK_AHEAD = 0.1;
 const LOOK_UP = 0.02;
 
@@ -48,7 +49,8 @@ export function arcPosition(from, to, t, out) {
 }
 
 export class FollowRig {
-    constructor({ camera, canvas, controls, globeRadius, overviewDistance, onChange }) {
+    constructor({ camera, canvas, controls, globeRadius, overviewDistance, onChange, groundHeight }) {
+        this.groundHeight = groundHeight || null;   // (position) => Earth surface height under it
         this.camera = camera;
         this.canvas = canvas;
         this.controls = controls;
@@ -190,7 +192,7 @@ export class FollowRig {
         OFFSET.copy(FWDV).multiplyScalar(-Math.cos(this.yaw)).addScaledVector(SIDEV, Math.sin(this.yaw));
         OFFSET.multiplyScalar(cosPitch).addScaledVector(UPV, sinPitch).multiplyScalar(this.distance);
         out.position.copy(group.position).add(OFFSET);
-        const floor = this.globeRadius + MIN_HEIGHT;
+        const floor = this.globeRadius + MIN_HEIGHT + (this.groundHeight ? this.groundHeight(out.position) : 0);
         if (out.position.length() < floor) out.position.setLength(floor);
         out.up.copy(UPV);
         FOCUS.copy(group.position)

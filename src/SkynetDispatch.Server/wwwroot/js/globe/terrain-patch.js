@@ -1,76 +1,39 @@
 import * as THREE from 'three';
 import { GLOBE_RADIUS as R, geoToVec } from './geo.js';
-import { fbm3, ridged3, periodic2, smoothstep } from './noise.js';
+import { fbm3, ridged3, smoothstep } from './noise.js';
+import { createTerrainMaterial } from './terrain-material.js';
 
 export const TERRAIN_LIFT = 0.12;
 export const AIRPORT_FLAT_RADIUS = 2.4;
+export const RELIEF_UNITS = 0.34;
 
 const DEG = Math.PI / 180;
 const STEP_DEG = 0.05;
 const RADIUS_UNITS = 7;
 const RECENTER_UNITS = 2.2;
-const RELIEF_UNITS = 0.34;
 const FADE_START = 0.72;
-const AIRPORT_FLAT_BLEND = 1.2;
-const TILES_PER_DEG = 6;
+export const AIRPORT_FLAT_BLEND = 1.2;
+const MACRO_SPREAD_DEG = 0.12;               // averaging distance of the biome tint
 const MAX_LAT = 84;
 const VISIBLE_FRACTION = 0.85;
+const PAD_RADIUS = 0.7;                      // runway, apron and airport model stand inside this circle
+const MESH_COVER = TERRAIN_LIFT - 0.02;      // the patch may sit this far below the Earth mesh and still cover it
 
 function unitsBetween(a, b) {
     return Math.acos(Math.min(1, Math.max(-1, a.dot(b)))) * R;
 }
 
-function createDetailTexture() {
-    const size = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    const image = ctx.createImageData(size, size);
-    for (let y = 0; y < size; y++) {
-        for (let x = 0; x < size; x++) {
-            let value = 0;
-            let amplitude = 0.5;
-            let total = 0;
-            let frequency = 4;
-            for (let octave = 0; octave < 4; octave++) {
-                value += periodic2((x / size) * frequency, (y / size) * frequency, frequency, octave) * amplitude;
-                total += amplitude;
-                amplitude *= 0.5;
-                frequency *= 2;
-            }
-            const shade = Math.round(185 + (value / total) * 70);
-            const o = (y * size + x) * 4;
-            image.data[o] = shade;
-            image.data[o + 1] = shade;
-            image.data[o + 2] = shade;
-            image.data[o + 3] = 255;
-        }
-    }
-    ctx.putImageData(image, 0, 0);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.wrapT = THREE.RepeatWrapping;
-    texture.colorSpace = THREE.NoColorSpace;
-    texture.anisotropy = 4;
-    return texture;
-}
-
 export class TerrainPatch {
-    constructor() {
+    /** @param {{uSunDirection: object, uCityMap: object}} uniforms shared sun and city-light uniforms */
+    constructor(uniforms) {
         this.group = new THREE.Group();
         this.group.visible = false;
-        this.detail = createDetailTexture();
-        this.material = new THREE.MeshStandardMaterial({
-            map: this.detail,
-            vertexColors: true,
-            transparent: true,
-            roughness: 1,
-            metalness: 0
-        });
+        this.material = createTerrainMaterial(uniforms);
         this.mesh = null;
         this.sampler = null;
-        this.airports = [];
+        this.surface = null;        // EarthSurface: height of the Earth mesh under the patch
+        this.rawAirports = [];
+        this.airports = [];         // { vec, height }: unit vector and Earth-mesh height of each airport
         this.center = new THREE.Vector3();
         this.hasCenter = false;
         this.job = null;
@@ -78,6 +41,16 @@ export class TerrainPatch {
         this.probe = new THREE.Vector3();
         this.tint = new THREE.Color();
         this.pixel = { r: 0, g: 0, b: 0 };
+        this.groundOut = { base: 0, flat: 1 };
+        this.cutout = null;         // (lat, lon) => 0..1 multiplier of the generated relief (0 under curated scenery)
+        this.centerLat = 0;
+        this.centerLon = 0;
+    }
+
+    /** Sets the relief cutout and rebuilds the patch in place (the old mesh stays visible until the new one is ready). */
+    setCutout(cutout) {
+        this.cutout = cutout;
+        if (this.hasCenter && !this.job) this.begin(this.centerLat, this.centerLon);
     }
 
     setSampler(sampler) {
@@ -85,9 +58,51 @@ export class TerrainPatch {
         this.invalidate();
     }
 
-    setAirports(airports) {
-        this.airports = (airports || []).map(a => geoToVec(a.latitude, a.longitude, 1, new THREE.Vector3()));
+    /** The patch rides on the Earth mesh: every vertex is lifted by the mesh height at its position. */
+    setSurface(surface) {
+        this.surface = surface;
+        this.rebuildAirports();
         this.invalidate();
+    }
+
+    setAirports(airports) {
+        this.rawAirports = airports || [];
+        this.rebuildAirports();
+        this.invalidate();
+    }
+
+    rebuildAirports() {
+        this.airports = this.rawAirports.map(a => ({
+            vec: geoToVec(a.latitude, a.longitude, 1, new THREE.Vector3()),
+            // The highest mesh point under the airport, so the Earth mesh never pokes through the runway.
+            height: this.surface ? this.surface.padHeight(a.latitude, a.longitude, PAD_RADIUS) : 0
+        }));
+    }
+
+    /**
+     * Height of the ground under a point, above the globe radius, before this patch's own generated relief.
+     * It follows the Earth mesh, except around an airport, where it blends to the airport's own height so the
+     * runway and the airport model stand on level ground. `flat` is 0 on the airport and 1 away from it.
+     * Returns a shared object; read it before the next call.
+     */
+    ground(v, lat, lon, airports = this.airports) {
+        const mesh = this.surface ? this.surface.heightAt(lat, lon) : 0;
+        let base = mesh;
+        let flat = 1;
+        let anchor = null;
+        for (const airport of airports) {
+            const d = unitsBetween(v, airport.vec);
+            const f = smoothstep(AIRPORT_FLAT_RADIUS, AIRPORT_FLAT_RADIUS + AIRPORT_FLAT_BLEND, d);
+            if (f < flat) {
+                flat = f;
+                anchor = airport;
+            }
+        }
+        if (anchor) base += (anchor.height - base) * (1 - flat);
+        base = Math.max(base, mesh - MESH_COVER); // flattening never sinks the patch under a nearby mountain
+        this.groundOut.base = base;
+        this.groundOut.flat = flat;
+        return this.groundOut;
     }
 
     invalidate() {
@@ -113,6 +128,8 @@ export class TerrainPatch {
     }
 
     begin(lat, lon) {
+        this.centerLat = lat;
+        this.centerLon = lon;
         const clampedLat = Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));
         const arc = (RADIUS_UNITS / R) / DEG;
         const lonSpan = arc / Math.max(0.2, Math.cos(clampedLat * DEG));
@@ -133,10 +150,10 @@ export class TerrainPatch {
             stride,
             row: 0,
             center,
-            airports: this.airports.filter(a => unitsBetween(a, center) < reach),
+            airports: this.airports.filter(a => unitsBetween(a.vec, center) < reach),
             positions: new Float32Array(rows * cols * 3),
             colors: new Float32Array(rows * cols * 4),
-            uvs: new Float32Array(rows * cols * 2)
+            surface: new Float32Array(rows * cols * 2)   // land, relief
         };
     }
 
@@ -174,30 +191,14 @@ export class TerrainPatch {
             geoToVec(lat, lon, 1, v);
             sampler.sample(lat, lon, px);
             const land = 1 - sampler.waterness(px.r, px.g, px.b);
+            const ground = this.ground(v, lat, lon, job.airports);
+            const base = ground.base;
             let rel = 0;
-            let shade = 1;
-            if (land > 0.01) {
-                let flat = 1;
-                for (let a = 0; a < job.airports.length; a++) {
-                    const d = unitsBetween(v, job.airports[a]);
-                    flat = Math.min(flat, smoothstep(AIRPORT_FLAT_RADIUS, AIRPORT_FLAT_RADIUS + AIRPORT_FLAT_BLEND, d));
-                }
-                rel = this.relief(v) * land * flat;
-                shade = 0.86 + 0.28 * fbm3(v.x * 260, v.y * 260, v.z * 260, 2, 7);
-            }
-            const radius = R + TERRAIN_LIFT + rel * RELIEF_UNITS;
-            const rock = smoothstep(0.35, 0.8, rel) * 0.55;
-            const snow = smoothstep(0.78, 0.96, rel);
-            let r = px.r * shade;
-            let g = px.g * shade;
-            let b = px.b * shade;
-            r += (0.46 - r) * rock;
-            g += (0.44 - g) * rock;
-            b += (0.41 - b) * rock;
-            r += (0.93 - r) * snow;
-            g += (0.94 - g) * snow;
-            b += (0.96 - b) * snow;
-            this.tint.setRGB(Math.min(1, r), Math.min(1, g), Math.min(1, b), THREE.SRGBColorSpace);
+            if (land > 0.01) rel = this.relief(v) * land * ground.flat * (this.cutout ? this.cutout(lat, lon) : 1);
+            const radius = R + base + TERRAIN_LIFT + rel * RELIEF_UNITS;
+            // Only the broad biome tint is stored; rock, snow and fine detail come from the material.
+            sampler.sampleMacro(lat, lon, MACRO_SPREAD_DEG, px);
+            this.tint.setRGB(px.r, px.g, px.b, THREE.SRGBColorSpace);
             const alpha = 1 - smoothstep(RADIUS_UNITS * FADE_START, RADIUS_UNITS, unitsBetween(v, job.center));
             job.positions[i * 3] = v.x * radius;
             job.positions[i * 3 + 1] = v.y * radius;
@@ -206,8 +207,8 @@ export class TerrainPatch {
             job.colors[i * 4 + 1] = this.tint.g;
             job.colors[i * 4 + 2] = this.tint.b;
             job.colors[i * 4 + 3] = alpha;
-            job.uvs[i * 2] = lon * TILES_PER_DEG;
-            job.uvs[i * 2 + 1] = lat * TILES_PER_DEG;
+            job.surface[i * 2] = land;
+            job.surface[i * 2 + 1] = rel;
         }
     }
 
@@ -226,7 +227,7 @@ export class TerrainPatch {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.BufferAttribute(job.positions, 3));
         geometry.setAttribute('color', new THREE.BufferAttribute(job.colors, 4));
-        geometry.setAttribute('uv', new THREE.BufferAttribute(job.uvs, 2));
+        geometry.setAttribute('aSurface', new THREE.BufferAttribute(job.surface, 2));
         geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(indices), 1));
         geometry.computeVertexNormals();
         if (this.mesh) {
@@ -251,6 +252,5 @@ export class TerrainPatch {
             this.mesh = null;
         }
         this.material.dispose();
-        this.detail.dispose();
     }
 }

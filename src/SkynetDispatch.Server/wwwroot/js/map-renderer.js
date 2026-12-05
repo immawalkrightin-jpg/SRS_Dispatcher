@@ -7,6 +7,16 @@ class MapRenderer {
 
     static COLORS = { Airborne: '#3fd0a0', Holding: '#f0b429', Scheduled: '#7d8fa1' };
 
+    static CONFLICT_COLORS = { Active: '#ff4d6d', Predicted: '#ffd23f', Resolved: '#6fbf9b' };
+
+    // Restrained pulse for conflicts that still need attention. Once per period the ring and cross dip to
+    // (1 - dip) of their normal opacity and recover, and a thin halo spreads up to `halo` px beyond the ring and
+    // fades out. Predicted is slower and weaker than Active. Resolved conflicts stay still.
+    static CONFLICT_PULSE = {
+        Active: { period: 1400, dip: 0.4, halo: 8, haloAlpha: 0.4 },
+        Predicted: { period: 2400, dip: 0.25, halo: 6, haloAlpha: 0.3 }
+    };
+
     static decode(encoded, precision) {
         const points = [];
         let index = 0;
@@ -49,6 +59,9 @@ class MapRenderer {
         this.onSelectAirport = null;
         this.selectedAirportCode = null;
         this.airportOverlay = new Map();
+        this.conflicts = [];
+        this.selectedConflictId = null;
+        this.motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
         this.base = document.createElement('canvas');
         this.countries = typeof WorldData === 'undefined'
             ? []
@@ -381,6 +394,87 @@ class MapRenderer {
         ctx.lineWidth = 1;
     }
 
+    setConflicts(list, selectedId) {
+        this.conflicts = list || [];
+        this.selectedConflictId = selectedId == null ? null : selectedId;
+    }
+
+    /** The affected stretch of both flights' paths, drawn wide under the aircraft. */
+    drawConflictPaths(ctx) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (const conflict of this.conflicts) {
+            if (conflict.state === 'Resolved') continue;
+            const color = MapRenderer.CONFLICT_COLORS[conflict.state] || MapRenderer.CONFLICT_COLORS.Predicted;
+            const width = conflict.id === this.selectedConflictId ? 7 : 4;
+            for (const points of [conflict.pathA, conflict.pathB]) {
+                if (!points || points.length < 2) continue;
+                ctx.beginPath();
+                points.forEach((point, index) => {
+                    const p = this.project(point.lat, point.lon);
+                    if (index === 0) ctx.moveTo(p.x, p.y);
+                    else ctx.lineTo(p.x, p.y);
+                });
+                ctx.strokeStyle = color + 'aa';
+                ctx.lineWidth = width;
+                ctx.stroke();
+            }
+        }
+        ctx.restore();
+    }
+
+    /**
+     * Pulse of one conflict at `time` (ms, the animation frame timestamp): `wave` goes 0 to 1 to 0 once per period,
+     * `phase` runs 0 to 1. Null when the state does not pulse or the user prefers reduced motion.
+     */
+    conflictPulse(state, time) {
+        const spec = MapRenderer.CONFLICT_PULSE[state];
+        if (!spec || typeof time !== 'number' || (this.motionQuery && this.motionQuery.matches)) return null;
+        const phase = (time % spec.period) / spec.period;
+        return { spec, phase, wave: 0.5 - 0.5 * Math.cos(phase * Math.PI * 2) };
+    }
+
+    /** Intersection marks: separation ring (with a legible minimum size) and a cross, pulsing while unresolved. */
+    drawConflictMarks(ctx, time) {
+        ctx.save();
+        ctx.font = '600 11px "Segoe UI", sans-serif';
+        for (const conflict of this.conflicts) {
+            const color = MapRenderer.CONFLICT_COLORS[conflict.state] || MapRenderer.CONFLICT_COLORS.Predicted;
+            const selected = conflict.id === this.selectedConflictId;
+            const p = this.project(conflict.location.lat, conflict.location.lon);
+            const radius = Math.max(selected ? 14 : 9, this.kmToPixels(conflict.dangerRadiusKm));
+            const pulse = this.conflictPulse(conflict.state, time);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = selected ? 2.5 : 1.5;
+            if (pulse) {
+                // The halo fades in and out, so it never pops when the cycle restarts.
+                ctx.globalAlpha = pulse.spec.haloAlpha * Math.sin(Math.PI * pulse.phase);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, radius + pulse.spec.halo * pulse.phase, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            ctx.globalAlpha = pulse ? 1 - pulse.spec.dip * (1 - pulse.wave) : 1;
+            ctx.setLineDash(conflict.state === 'Resolved' ? [3, 3] : []);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(p.x - 5, p.y - 5);
+            ctx.lineTo(p.x + 5, p.y + 5);
+            ctx.moveTo(p.x + 5, p.y - 5);
+            ctx.lineTo(p.x - 5, p.y + 5);
+            ctx.stroke();
+            ctx.globalAlpha = 1; // the label stays steady
+            if (selected || conflict.state === 'Active') {
+                ctx.fillStyle = color;
+                ctx.fillText(`${conflict.state}: ${conflict.callsignA} / ${conflict.callsignB}`, p.x + radius + 4, p.y + radius);
+            }
+        }
+        ctx.restore();
+    }
+
     drawAircraft(ctx, flight, color, size) {
         const p = this.project(flight.lat, flight.lon);
         ctx.save();
@@ -463,8 +557,10 @@ class MapRenderer {
         this.drawHazards(ctx);
         this.drawPath(ctx, this.route, '#4aa8ff', [6, 4]);
         this.drawPath(ctx, this.preview, '#f0b429', [2, 3]);
+        this.drawConflictPaths(ctx);
         this.drawAirports(ctx);
         this.drawFlights(ctx);
+        this.drawConflictMarks(ctx, time);
 
         this.frames += 1;
         if (time - this.lastFpsTime >= 1000) {

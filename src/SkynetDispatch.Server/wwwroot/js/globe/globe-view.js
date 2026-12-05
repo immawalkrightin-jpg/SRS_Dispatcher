@@ -1,9 +1,12 @@
 // 3D Earth view for the dispatcher console (Milestone 14).
 //
-// Loads models/earth.glb and the 787 from the local /models route, places aircraft from
+// Loads the displaced Earth (earth_dispatcher.glb) and the 787 from the local /models route, places aircraft from
 // FlightTick data, draws the selected flight's planned route as directional rails, and shows
 // planned direction, nose heading and ground track as three arrows at the selected aircraft.
 // The 2D canvas map stays available as a fallback (see dispatcher.js).
+//
+// The Earth mesh is not a perfect sphere: EarthSurface gives its height, and everything drawn on or above
+// it (airport markers, aircraft, rails, hazard rings, conflict marks) is lifted by that height.
 //
 // Scene units: the globe radius is 100 units (1 unit ~ 63.7 km). Aircraft are drawn far
 // larger than real scale and their altitude is exaggerated so they are legible; positions
@@ -16,14 +19,36 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
     GLOBE_RADIUS as R, UNITS_PER_KM, EARTH_LOCAL_TO_WORLD, EARTH_POLAR_STRETCH,
-    EARTH_MESH_EQUATOR_RADIUS, geoToVec, localFrame, bearingVector, greatCirclePath, circlePath, angleDiff
+    EARTH_MESH_EQUATOR_RADIUS, EARTH_GRID_COLS, EARTH_GRID_ROWS, geoToVec, localFrame, bearingVector, greatCirclePath, circlePath, angleDiff
 } from './geo.js';
 import { CloseView } from './close-view.js';
+import { EarthSurface } from './earth-surface.js';
+import { EARTH_FILE, ASSET_FILES, modelUrl } from './asset-library.js';
+import { PlaceIndex } from './places.js';
+import { SunClock, sunDirection, daylight, twilight } from './sun.js';
 import { TERRAIN_LIFT } from './terrain-patch.js';
 import { RUNWAY_SURFACE } from './airport-props.js';
 import { smoothstep } from './noise.js';
+import { EarthSampler } from './earth-sampler.js';
+import { stylizeEarthMaterial, addNightGlow, blankCityTexture, createCityTexture } from './earth-style.js';
+import { SceneryLibrary } from './scenery-library.js';
+import { TerrainScenery } from './terrain-scenery.js';
+import { FOLLOW_SCALE, GROUND_CLEARANCE as MODEL_GROUND_CLEARANCE, modelLength, markerLength } from './model-scale.js';
 
-const EARTH_URL = '/models/earth.glb';
+const EARTH_URL = modelUrl(EARTH_FILE);
+const EARTH_TEXTURE_FILE = 'Trial to program earth surface/world.topo.bathy.200401.3x5400x2700.jpg';
+const EARTH_MESH_NAME = 'EARTH_TERRAIN';
+const DRAPE_STEP_DEG = 0.5;          // rails are sampled finely enough to follow the relief
+const DRAPE_MAX_POINTS = 1500;
+const HAZARD_LIFT = 0.35;
+const CONFLICT_COLORS = { Active: '#ff4d6d', Predicted: '#ffd23f', Resolved: '#6fbf9b' };
+// Restrained pulse for conflicts that still need attention (same timing as the 2D map). The ring and post dip to
+// (1 - dip) of their normal opacity and recover once per period; the diamond mark gets a thin halo that spreads up
+// to `halo` px and fades. Predicted is slower and weaker than Active. Resolved conflicts stay still.
+const CONFLICT_PULSE = {
+    Active: { period: 1400, dip: 0.4, halo: 8, haloAlpha: 0.4 },
+    Predicted: { period: 2400, dip: 0.25, halo: 6, haloAlpha: 0.3 }
+};
 const AIRCRAFT_URL = '/models/boeing_787_dreamliner.glb';
 
 // The 787 file carries a tilted root transform. These rows (right, up, forward) rotate the
@@ -40,9 +65,7 @@ const AIRCRAFT_MODEL_LENGTH = 32.76;
 const AIRCRAFT_CLEARANCE = 0.8;      // units above the globe surface at zero altitude
 const ALTITUDE_EXAGGERATION = 6;     // visual only
 const RAIL_LIFT = 1.2;
-const SIZE_PER_DISTANCE = 0.016;     // aircraft length as a fraction of camera distance
-const SIZE_MIN = 0.7;
-const SIZE_MAX = 4;
+// Aircraft and marker sizes come from model-scale.js.
 const DETAIL_DISTANCE = 90;          // show the 787 mesh inside this camera distance
 const PICK_RADIUS_PX = 18;
 const AIRPORT_LABEL_DISTANCE = R * 3.4;
@@ -50,7 +73,7 @@ const RESET_DISTANCE = R * 2.55;
 
 // Follow view values, blended in by closeMix.
 // Aircraft centre above the surface it is resting on (belly and gear of the 0.35 unit 787).
-const GROUND_CLEARANCE = 0.034;
+const GROUND_CLEARANCE = MODEL_GROUND_CLEARANCE;
 const CLOSE_CLEARANCE = RUNWAY_SURFACE + GROUND_CLEARANCE;  // units above the globe at zero altitude: wheels on the runway
 // Altitudes below this (scene units, after exaggeration; about 0.6 is 21,000 ft) are drawn lower than
 // linear in follow view, so the aircraft is already close to the ground over the airport and short
@@ -59,15 +82,14 @@ const APPROACH_REF = 0.6;
 const APPROACH_POWER = 1.8;
 // Terrain clearance in follow view: relief is sampled at the aircraft and four points around it.
 const TERRAIN_NEAR = 60;                // only aircraft this close to the camera are checked
-const TERRAIN_PROBE_SPREAD = 0.2;
-const TERRAIN_SLOPE_MARGIN = 0.05;      // extra clearance over slopes, where the mesh is coarser than the function
+const TERRAIN_PROBE_SPREAD = 0.2 * FOLLOW_SCALE;   // about half the follow-view wingspan
+const TERRAIN_SLOPE_MARGIN = 0.05 * FOLLOW_SCALE;      // extra clearance over slopes, where the mesh is coarser than the function
 // A followed aircraft that leaves the tick list is held at its airport; see holdFollowed().
 const LANDING_SNAP_UNITS = 1.0;
 const LANDED_ALTITUDE_FT = 1500;
 const REST_SECONDS = 1.2;
-const CLOSE_SIZE = 0.35;                      // aircraft length in units
 const CLOSE_DETAIL_DISTANCE = 30;
-const CLOSE_ROUTE_LIFT = 0.2;
+const CLOSE_ROUTE_LIFT = RUNWAY_SURFACE + 0.2 * FOLLOW_SCALE;
 
 export const COLORS = {
     planned: '#4aa8ff',
@@ -91,6 +113,12 @@ const DIR = new THREE.Vector3();
 const PROJ = new THREE.Vector3();
 const TMP = new THREE.Vector3();
 const BASIS = new THREE.Matrix4();
+
+const SUN_INTENSITY = 2.4;
+const SUN_DAY = new THREE.Color(0xfff4e6);
+const SUN_DUSK = new THREE.Color(0xffa45c);
+const AMBIENT_DAY = new THREE.Color(0xdfe8ff);
+const AMBIENT_NIGHT = new THREE.Color(0x4a64a8);
 
 function disposeMaterial(material) {
     for (const value of Object.values(material)) {
@@ -236,15 +264,25 @@ export class GlobeView {
         this.routePoints = null;
         this.previewPoints = null;
         this.held = null;           // followed aircraft kept in the scene after leaving the tick list
+        this.surface = null;        // EarthSurface of the loaded mesh
+        this.conflicts = [];
+        this.selectedConflictId = null;
+        this.conflictMarks = [];
+        this.conflictKey = '';
+        this.motionQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
-        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         this.renderer.setClearColor(0x05080c, 1);
 
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(40, 1, 2, 1600);
-        this.sun = new THREE.DirectionalLight(0xffffff, 2.2);
-        this.scene.add(new THREE.AmbientLight(0xffffff, 0.55), this.sun);
+        this.sun = new THREE.DirectionalLight(SUN_DAY, SUN_INTENSITY);
+        this.ambient = new THREE.AmbientLight(AMBIENT_DAY, 0.55);
+        this.scene.add(this.ambient, this.sun);
+        this.sunClock = new SunClock();
+        this.sunDir = sunDirection(this.sunClock.now(), new THREE.Vector3());
+        this.sunUniforms = { uSunDirection: { value: this.sunDir }, uCityMap: { value: blankCityTexture() } };
 
         this.controls = new OrbitControls(this.camera, canvas);
         this.controls.enablePan = false;
@@ -257,24 +295,25 @@ export class GlobeView {
         this.resetView(true);
         this.close = new CloseView({
             scene: this.scene, camera: this.camera, canvas, controls: this.controls,
-            countries, onFollowChange, onStatus
+            countries, sunUniforms: this.sunUniforms, onFollowChange, onStatus
         });
 
         this.markerGeometry = new THREE.ConeGeometry(0.28, 1, 4).rotateX(Math.PI / 2);
         this.markerMaterials = new Map();
         for (const key of ['Airborne', 'Holding', 'Scheduled', 'nonCompliant']) {
-            this.markerMaterials.set(key, new THREE.MeshBasicMaterial({ color: COLORS[key] }));
+            this.markerMaterials.set(key, new THREE.MeshBasicMaterial({ color: COLORS[key], fog: false }));
         }
 
         this.railGroup = new THREE.Group();
         this.scene.add(this.railGroup);
         this.chevronGeometry = new THREE.ConeGeometry(0.34, 0.8, 3, 1);
         this.waypointGeometry = new THREE.SphereGeometry(0.5, 10, 8);
-        this.railFill = new THREE.MeshBasicMaterial({ color: COLORS.planned, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
-        this.railEdge = new THREE.LineBasicMaterial({ color: COLORS.planned });
-        this.chevronMaterial = new THREE.MeshBasicMaterial({ color: '#bfe0ff' });
-        this.waypointMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-        this.previewMaterial = new THREE.LineDashedMaterial({ color: '#f0b429', dashSize: 1.2, gapSize: 0.8 });
+        // Operational overlays ignore the follow view's distance fog (fog: false) so they stay legible.
+        this.railFill = new THREE.MeshBasicMaterial({ color: COLORS.planned, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, fog: false });
+        this.railEdge = new THREE.LineBasicMaterial({ color: COLORS.planned, fog: false });
+        this.chevronMaterial = new THREE.MeshBasicMaterial({ color: '#bfe0ff', fog: false });
+        this.waypointMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
+        this.previewMaterial = new THREE.LineDashedMaterial({ color: '#f0b429', dashSize: 1.2, gapSize: 0.8, fog: false });
         this.preview = null;
 
         this.hazardMaterials = new Map();
@@ -283,6 +322,17 @@ export class GlobeView {
 
         this.airportGroup = new THREE.Group();
         this.scene.add(this.airportGroup);
+
+        this.conflictGroup = new THREE.Group();
+        this.scene.add(this.conflictGroup);
+        this.conflictMaterials = new Map();
+        for (const [state, color] of Object.entries(CONFLICT_COLORS)) {
+            const faint = state === 'Resolved';
+            this.conflictMaterials.set(state, {
+                fill: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: faint ? 0.3 : 0.75, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+                line: new THREE.LineBasicMaterial({ color, transparent: state in CONFLICT_PULSE, fog: false })
+            });
+        }
 
         this.arrows = {
             planned: new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 1, COLORS.planned),
@@ -352,6 +402,49 @@ export class GlobeView {
 
     // ----- assets ---------------------------------------------------------------------
 
+    /**
+     * The Earth picture as a plain texture, laid out like a glTF one (first image row = north pole, no flip). Null if it
+     * cannot be loaded. It is downloaded as a file and decoded at a reduced size (4096, then 2048, then 1024 wide, never
+     * wider than the GPU allows): a full 5400 x 2700 decode is what fails on machines with little graphics memory, and a
+     * 4096 wide Earth is more than the globe ever shows.
+     */
+    async loadEarthTexture() {
+        const url = modelUrl(EARTH_TEXTURE_FILE);
+        let blob;
+        try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+            blob = await response.blob();
+        } catch (error) {
+            console.warn(`${EARTH_TEXTURE_FILE} could not be downloaded.`, error);
+            return null;
+        }
+        const limit = this.renderer.capabilities.maxTextureSize || 4096;
+        for (const width of [4096, 2048, 1024].filter(w => w <= limit)) {
+            try {
+                const bitmap = await createImageBitmap(blob, {
+                    resizeWidth: width, resizeHeight: width / 2, resizeQuality: 'high', imageOrientation: 'none'
+                });
+                const texture = new THREE.Texture(bitmap);
+                texture.flipY = false;
+                texture.colorSpace = THREE.SRGBColorSpace;
+                texture.needsUpdate = true;
+                return texture;
+            } catch (error) {
+                console.warn(`The Earth texture could not be decoded at ${width} px.`, error);
+            }
+        }
+        try {
+            const texture = await new THREE.TextureLoader().loadAsync(url);
+            texture.flipY = false;
+            texture.colorSpace = THREE.SRGBColorSpace;
+            return texture;
+        } catch (error) {
+            console.warn(`${EARTH_TEXTURE_FILE} could not be decoded by any route.`, error);
+            return null;
+        }
+    }
+
     async loadEarth() {
         const loader = new GLTFLoader();
         const gltf = await loader.loadAsync(EARTH_URL, event => {
@@ -362,42 +455,161 @@ export class GlobeView {
             return;
         }
 
-        let source = null;
+        // The terrain mesh is found by name, or failing that by the size of its vertex grid.
+        gltf.scene.updateMatrixWorld(true);
+        let named = null;
+        let gridSized = null;
         gltf.scene.traverse(node => {
-            if (node.isMesh && node.name === 'Earth_Earth_0') source = node;
+            if (!node.isMesh) return;
+            if (node.name === EARTH_MESH_NAME) named = node;
+            if (node.geometry.getAttribute('position').count === EARTH_GRID_COLS * EARTH_GRID_ROWS) gridSized = node;
         });
-        if (!source) throw new Error('earth.glb has no Earth_Earth_0 mesh');
+        const source = named || gridSized;
+        if (!source) {
+            disposeObject(gltf.scene);
+            throw new Error('earth_dispatcher.glb has no terrain mesh');
+        }
+        let colorMap = source.material.map;
+        if (!colorMap) {
+            // GLTFLoader only logs when the embedded 5400 x 2700 PNG cannot be decoded (browser, GPU or memory limits) and
+            // hands back a mesh without a texture. The same picture ships as a JPG beside the model (earth.py builds the
+            // model from it), so it is loaded through a plain image element, which decodes it by another route.
+            console.warn('The texture embedded in earth_dispatcher.glb could not be decoded; loading the JPG it was made from.');
+            colorMap = await this.loadEarthTexture();
+            if (this.disposed) {
+                if (colorMap) colorMap.dispose();
+                disposeObject(gltf.scene);
+                return;
+            }
+            if (!colorMap) {
+                disposeObject(gltf.scene);
+                throw new Error('earth_dispatcher.glb has no textured terrain mesh');
+            }
+        }
 
-        // Bake the calibrated frame into the geometry: mesh-local (x lon0, y lon90E, z north)
-        // becomes world (z lon0, x lon90E, y north), the polar stretch is removed and the
-        // equatorial radius becomes GLOBE_RADIUS. Node transforms and the model's rotation
-        // animation are deliberately ignored.
+        // Bake the calibrated frame and the scene scale (sea level becomes GLOBE_RADIUS) into the geometry.
         const k = R / EARTH_MESH_EQUATOR_RADIUS;
         const matrix = new THREE.Matrix4().set(...EARTH_LOCAL_TO_WORLD)
-            .multiply(new THREE.Matrix4().makeScale(k, k, k / EARTH_POLAR_STRETCH));
+            .multiply(new THREE.Matrix4().makeScale(k, k, k / EARTH_POLAR_STRETCH))
+            .multiply(source.matrixWorld);
         const geometry = source.geometry.clone();
         geometry.applyMatrix4(matrix);
+        if (!geometry.getAttribute('normal')) geometry.computeVertexNormals();
+
+        const surface = EarthSurface.fromGeometry(geometry);
+        if (!surface) {
+            geometry.dispose();
+            disposeObject(gltf.scene);
+            throw new Error('earth_dispatcher.glb terrain does not have the expected vertex grid');
+        }
 
         const sourceMaterial = source.material;
-        this.earthMap = sourceMaterial.map;
+        this.earthMap = colorMap;
         this.earthMap.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-        const material = new THREE.MeshStandardMaterial({ map: this.earthMap, roughness: 1, metalness: 0 });
-        if (sourceMaterial.emissiveMap) sourceMaterial.emissiveMap.dispose(); // night lights: not used
-        sourceMaterial.dispose();
+        const material = stylizeEarthMaterial(new THREE.MeshStandardMaterial({ map: this.earthMap, roughness: 1, metalness: 0 }), R, this.sunUniforms);
 
-        // Everything else in the file (cloud shell and its 4096x2048 texture, camera, sun
-        // helpers) is dropped to keep memory and fill cost down.
+        // Everything else in the file (the generated placeholder city blocks and the marker nodes) is dropped.
         gltf.scene.traverse(node => {
             if (node === source) return;
             if (node.geometry) node.geometry.dispose();
-            if (node.material) (Array.isArray(node.material) ? node.material : [node.material]).forEach(disposeMaterial);
+            if (node.material && node.material !== sourceMaterial) {
+                (Array.isArray(node.material) ? node.material : [node.material]).forEach(disposeMaterial);
+            }
         });
+        sourceMaterial.dispose(); // its texture now belongs to the new material
         source.geometry.dispose();
 
+        this.surface = surface;
+        this.close.surface = surface;
         this.earth = new THREE.Mesh(geometry, material);
         this.scene.add(this.earth);
         this.meshCheck = this.checkMesh(geometry);
         this.runCalibration();
+        this.initScenery();
+        this.loadCityLights();
+    }
+
+    /** Night-side city lights from the populated places file. Optional: without it the night side has none. */
+    async loadCityLights() {
+        try {
+            const response = await fetch(modelUrl(ASSET_FILES.places));
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const places = PlaceIndex.parse(await response.arrayBuffer());
+            if (this.disposed) return;
+            this.sunUniforms.uCityMap.value.dispose();
+            this.sunUniforms.uCityMap.value = createCityTexture(places);
+        } catch (error) {
+            console.warn('City lights are unavailable.', error);
+        }
+    }
+
+    // ----- sun ------------------------------------------------------------------------
+
+    /** Simulation time from the server (UTC milliseconds). */
+    setSimTime(ms) {
+        this.sunClock.sync(ms);
+    }
+
+    /**
+     * Points the directional light along the sun. In follow view its strength and color, and the ambient fill,
+     * also follow the sun's height at the followed aircraft.
+     */
+    updateLighting() {
+        sunDirection(this.sunClock.now(), this.sunDir);
+        this.sun.position.copy(this.sunDir).multiplyScalar(500);
+        const followed = this.close.active ? this.close.entry : null;
+        const mix = followed ? this.closeMix : 0;
+        const elevation = followed ? TMP.copy(followed.group.position).normalize().dot(this.sunDir) : 1;
+        const night = (1 - daylight(elevation)) * mix;
+        this.sun.intensity = SUN_INTENSITY * (1 + (smoothstep(-0.08, 0.1, elevation) - 1) * mix);
+        this.sun.color.copy(SUN_DAY).lerp(SUN_DUSK, twilight(elevation) * mix);
+        this.ambient.color.copy(AMBIENT_DAY).lerp(AMBIENT_NIGHT, night);
+        this.ambient.intensity = 0.55 - 0.1 * night;
+    }
+
+    /**
+     * Curated mountains and cliffs (models/curated, made by tools/curate-models). Optional: without the manifest the
+     * procedural terrain is all there is. Only the small manifest is fetched here; the models load as the camera needs them.
+     */
+    initScenery() {
+        const library = new SceneryLibrary();
+        this.sceneryLibrary = library;
+        library.init().then(ok => {
+            if (!ok || this.disposed || !this.surface || !this.earthMap) return;
+            try {
+                const sampler = new EarthSampler(this.earthMap.image, 1024, 512);
+                const scenery = new TerrainScenery({ scene: this.scene, camera: this.camera, surface: this.surface, sampler, library });
+                scenery.setAirports(this.airports);
+                scenery.build();
+                this.scenery = scenery;
+                this.close.setScenery(scenery);
+                this.status(`Terrain scenery ready (${scenery.sites.length} mountain sites)`);
+            } catch (error) {
+                console.warn('Terrain scenery could not start; the procedural terrain stays.', error);
+            }
+        });
+    }
+
+    // ----- surface --------------------------------------------------------------------
+
+    /** Ground height above the globe radius; `close` uses the follow view's ground (levelled at airports). */
+    groundAt(lat, lon, close) {
+        if (close && this.close) return this.close.groundAt(lat, lon);
+        return this.surface ? this.surface.heightAt(lat, lon) : 0;
+    }
+
+    /** Moves path points (any {x, y, z}) to `lift` units above the ground beneath them. */
+    drape(path, lift, close) {
+        for (const p of path) {
+            const length = Math.hypot(p.x, p.y, p.z) || 1;
+            const lat = Math.asin(Math.max(-1, Math.min(1, p.y / length))) * 180 / Math.PI;
+            const lon = Math.atan2(p.x, p.z) * 180 / Math.PI;
+            const k = (R + this.groundAt(lat, lon, close) + lift) / length;
+            p.x *= k;
+            p.y *= k;
+            p.z *= k;
+        }
+        return path;
     }
 
     async loadAircraft() {
@@ -409,6 +621,7 @@ export class GlobeView {
         gltf.scene.traverse(node => {
             if (!node.isMesh) return;
             node.material = Array.isArray(node.material) ? node.material.map(simplifyMaterial) : simplifyMaterial(node.material);
+            for (const material of Array.isArray(node.material) ? node.material : [node.material]) addNightGlow(material, this.sunUniforms);
             node.frustumCulled = true;
         });
         const [r, u, f] = AIRCRAFT_BASIS;
@@ -447,9 +660,9 @@ export class GlobeView {
         let sum = 0;
         let count = 0;
         for (let i = 0; i < position.count; i += 7) {
-            const lat = (uv.getY(i) - 0.5) * 180;
+            const lat = (0.5 - uv.getY(i)) * 180;
             const lon = (uv.getX(i) - 0.5) * 360;
-            if (Math.abs(lat) > 60) continue; // the model's latitude rows drift towards the poles
+            if (Math.abs(lat) > 89) continue; // longitude is undefined at the poles
             point.fromBufferAttribute(position, i).normalize();
             geoToVec(lat, lon, 1, expected);
             const angle = Math.acos(Math.min(1, point.dot(expected))) * 180 / Math.PI;
@@ -475,7 +688,7 @@ export class GlobeView {
         const rows = [];
         for (const airport of this.airports) {
             const cx = Math.floor(((airport.longitude + 180) / 360) * width);
-            const cy = Math.floor(((airport.latitude + 90) / 180) * height); // image row 0 = south pole
+            const cy = Math.floor(((90 - airport.latitude) / 180) * height); // image row 0 = north pole
             let land = 0;
             let total = 0;
             for (let dy = -2; dy <= 2; dy++) {
@@ -556,6 +769,7 @@ export class GlobeView {
         this.airportGroup.visible = !style; // overview marker spheres would bury the runways
         this.setRoute(this.routePoints);
         this.setPreview(this.previewPoints);
+        this.setConflicts(this.conflicts, this.selectedConflictId);
     }
 
     startFocus(direction, distance) {
@@ -716,7 +930,7 @@ export class GlobeView {
         const group = new THREE.Group();
         const marker = new THREE.Mesh(this.markerGeometry, this.markerMaterials.get(flight.status) || this.markerMaterials.get('Scheduled'));
         group.add(marker);
-        group.scale.setScalar(this.lastSize > 0 ? this.lastSize : SIZE_MAX);
+        group.scale.setScalar(1); // sized every frame from the camera distance (render)
         const entry = {
             id: flight.id, group, marker, model: null, data: flight, seq: 0,
             key: null, sx: 0, sy: 0, onScreen: false
@@ -734,13 +948,16 @@ export class GlobeView {
             ? raised + (APPROACH_REF * Math.pow(raised / APPROACH_REF, APPROACH_POWER) - raised) * this.closeMix
             : raised;
         const clearance = AIRCRAFT_CLEARANCE + (CLOSE_CLEARANCE - AIRCRAFT_CLEARANCE) * this.closeMix;
-        let radius = R + clearance + height;
+        let ground = this.groundAt(flight.lat, flight.lon, false);
+        if (this.closeMix > 0) ground += (this.groundAt(flight.lat, flight.lon, true) - ground) * this.closeMix;
+        let radius = R + ground + clearance + height;
         geoToVec(flight.lat, flight.lon, radius, entry.group.position);
         if (this.closeMix > 0 && this.close && entry.group.position.distanceToSquared(this.camera.position) < TERRAIN_NEAR * TERRAIN_NEAR) {
             // Mountains rise well above the altitude of a short route, so lift the aircraft clear of the
             // terrain around it. Flat ground (airports) needs nothing beyond the wheel clearance.
-            const relief = this.close.reliefNear(flight.lat, flight.lon, TERRAIN_PROBE_SPREAD);
-            const floor = R + TERRAIN_LIFT + relief + GROUND_CLEARANCE + TERRAIN_SLOPE_MARGIN * smoothstep(0, 0.06, relief);
+            const highest = this.close.heightNear(flight.lat, flight.lon, TERRAIN_PROBE_SPREAD);
+            const rise = Math.max(0, highest - this.groundAt(flight.lat, flight.lon, true));
+            const floor = R + TERRAIN_LIFT + highest + GROUND_CLEARANCE + TERRAIN_SLOPE_MARGIN * smoothstep(0, 0.06, rise);
             if (floor > radius) {
                 radius += (floor - radius) * this.closeMix;
                 geoToVec(flight.lat, flight.lon, radius, entry.group.position);
@@ -761,7 +978,8 @@ export class GlobeView {
 
     setAirports(airports) {
         this.airports = airports || [];
-        this.airportPositions = this.airports.map(a => geoToVec(a.latitude, a.longitude, R + 0.25, new THREE.Vector3()));
+        this.airportPositions = this.airports.map(a => geoToVec(a.latitude, a.longitude,
+            R + this.groundAt(a.latitude, a.longitude, false) + 0.25, new THREE.Vector3()));
         this.airportScreen = this.airports.map(() => ({ sx: 0, sy: 0, onScreen: false }));
         for (const child of [...this.airportGroup.children]) {
             this.airportGroup.remove(child);
@@ -782,13 +1000,14 @@ export class GlobeView {
             this.airportGroup.add(mesh);
         }
         if (this.close) this.close.setAirports(this.airports);
+        if (this.scenery) this.scenery.setAirports(this.airports);
         if (this.earthMap) this.runCalibration();
     }
 
     hazardMaterial(type) {
         let material = this.hazardMaterials.get(type);
         if (!material) {
-            material = new THREE.LineBasicMaterial({ color: HAZARD_COLORS[type] || '#ffffff' });
+            material = new THREE.LineBasicMaterial({ color: HAZARD_COLORS[type] || '#ffffff', fog: false });
             this.hazardMaterials.set(type, material);
         }
         return material;
@@ -802,7 +1021,7 @@ export class GlobeView {
     addHazard(hazard) {
         this.removeHazard(hazard.hazardId);
         const ring = new THREE.LineLoop(
-            lineGeometry(circlePath(hazard.lat, hazard.lon, hazard.radiusKm, R + 0.35)),
+            lineGeometry(this.drape(circlePath(hazard.lat, hazard.lon, hazard.radiusKm, R, 96), HAZARD_LIFT, false)),
             this.hazardMaterial(hazard.type));
         this.hazardGroup.add(ring);
         this.hazards.set(hazard.hazardId, ring);
@@ -850,10 +1069,11 @@ export class GlobeView {
         this.routePoints = waypoints;
         if (!waypoints || waypoints.length < 2) return;
         const close = this.closeStyle;
-        const path = greatCirclePath(waypoints, R + (close ? CLOSE_ROUTE_LIFT : RAIL_LIFT));
+        const path = this.drape(greatCirclePath(waypoints, R, DRAPE_STEP_DEG, DRAPE_MAX_POINTS),
+            close ? CLOSE_ROUTE_LIFT : RAIL_LIFT, close);
         if (path.length < 2) return;
 
-        const ribbon = ribbonGeometry(path, close ? 0.035 : 0.38);
+        const ribbon = ribbonGeometry(path, close ? 0.035 * FOLLOW_SCALE : 0.38);
         this.railGroup.add(new THREE.Mesh(ribbon, this.railFill));
         this.railGroup.add(new THREE.Line(edgeGeometry(ribbon, 0), this.railEdge));
         this.railGroup.add(new THREE.Line(edgeGeometry(ribbon, 1), this.railEdge));
@@ -910,7 +1130,7 @@ export class GlobeView {
         dots.userData.shared = true;
         const matrix = new THREE.Matrix4();
         waypoints.forEach((w, i) => {
-            geoToVec(w.lat, w.lon, R + RAIL_LIFT + 0.1, TMP);
+            geoToVec(w.lat, w.lon, R + this.groundAt(w.lat, w.lon, false) + RAIL_LIFT + 0.1, TMP);
             matrix.makeTranslation(TMP.x, TMP.y, TMP.z);
             dots.setMatrixAt(i, matrix);
         });
@@ -926,11 +1146,65 @@ export class GlobeView {
         }
         this.previewPoints = waypoints;
         if (!waypoints || waypoints.length < 2) return;
-        const path = greatCirclePath(waypoints, R + (this.closeStyle ? CLOSE_ROUTE_LIFT + 0.04 : RAIL_LIFT + 0.3));
+        const path = this.drape(greatCirclePath(waypoints, R, DRAPE_STEP_DEG, DRAPE_MAX_POINTS),
+            this.closeStyle ? CLOSE_ROUTE_LIFT + 0.04 * FOLLOW_SCALE : RAIL_LIFT + 0.3, this.closeStyle);
         if (path.length < 2) return;
         this.preview = new THREE.Line(lineGeometry(path), this.previewMaterial);
         this.preview.computeLineDistances();
         this.scene.add(this.preview);
+    }
+
+    // ----- conflicts ------------------------------------------------------------------
+
+    clearConflicts() {
+        for (const child of [...this.conflictGroup.children]) {
+            this.conflictGroup.remove(child);
+            child.geometry.dispose(); // materials are shared per conflict state
+        }
+        this.conflictMarks = [];
+    }
+
+    /**
+     * Conflicts from ConflictMonitor: the affected stretch of both flights' paths, the separation ring and
+     * a post at the intersection. Resolved conflicts keep only the faint ring and post.
+     */
+    setConflicts(list, selectedId) {
+        this.conflicts = list || [];
+        this.selectedConflictId = selectedId == null ? null : selectedId;
+        const key = JSON.stringify([this.closeStyle, this.selectedConflictId,
+            this.conflicts.map(c => [c.id, c.state, c.location, c.pathA, c.pathB])]);
+        if (key === this.conflictKey) return;
+        this.conflictKey = key;
+        this.clearConflicts();
+        const close = this.closeStyle;
+        for (const conflict of this.conflicts) {
+            const materials = this.conflictMaterials.get(conflict.state) || this.conflictMaterials.get('Predicted');
+            const selected = conflict.id === this.selectedConflictId;
+            const lift = close ? CLOSE_ROUTE_LIFT + 0.03 * FOLLOW_SCALE : RAIL_LIFT + 0.15;
+            if (conflict.state !== 'Resolved') {
+                for (const points of [conflict.pathA, conflict.pathB]) {
+                    // A held flight does not move, so its projection repeats one point.
+                    const distinct = (points || []).filter((p, i) => i === 0 || p.lat !== points[i - 1].lat || p.lon !== points[i - 1].lon);
+                    if (distinct.length < 2) continue;
+                    const path = this.drape(greatCirclePath(distinct, R, DRAPE_STEP_DEG, 600), lift, close);
+                    const halfWidth = (close ? 0.02 * FOLLOW_SCALE : 0.2) * (selected ? 2 : 1);
+                    this.conflictGroup.add(new THREE.Mesh(ribbonGeometry(path, halfWidth), materials.fill));
+                }
+            }
+            const { lat, lon } = conflict.location;
+            const radiusKm = close ? conflict.dangerRadiusKm : Math.max(conflict.dangerRadiusKm, selected ? 110 : 70);
+            this.conflictGroup.add(new THREE.LineLoop(
+                lineGeometry(this.drape(circlePath(lat, lon, radiusKm, R, 48), lift, close)), materials.line));
+            const ground = R + this.groundAt(lat, lon, close);
+            const top = geoToVec(lat, lon, ground + lift + (close ? 0.25 * FOLLOW_SCALE : 1), new THREE.Vector3());
+            this.conflictGroup.add(new THREE.Line(
+                lineGeometry([geoToVec(lat, lon, ground, new THREE.Vector3()), top]), materials.line));
+            this.conflictMarks.push({
+                position: top, selected, color: CONFLICT_COLORS[conflict.state] || CONFLICT_COLORS.Predicted, state: conflict.state,
+                text: `${conflict.state}: ${conflict.callsignA} / ${conflict.callsignB}`,
+                label: selected || conflict.state === 'Active', sx: 0, sy: 0, onScreen: false
+            });
+        }
     }
 
     // ----- picking --------------------------------------------------------------------
@@ -1027,39 +1301,63 @@ export class GlobeView {
         if (this.close.active) {
             // The follow rig owns the camera, so OrbitControls is not updated.
             this.stepRest(dt);
-            this.setCloseMix(this.close.update(dt, this.aircraft.get(this.close.id), this.sun, this.camera));
+            this.setCloseMix(this.close.update(dt, this.aircraft.get(this.close.id), this.sunDir, this.camera));
         } else {
             if (this.focusAnim) this.stepFocus(dt);
             this.controls.rotateSpeed = Math.min(0.7, Math.max(0.12, (this.camera.position.length() - R) / 220));
             this.controls.update();
-            this.sun.position.copy(this.camera.position);
         }
+        this.updateLighting();
         if (this.held && !this.close.active) this.releaseHeld(null); // follow ended: the landed aircraft goes
         const distance = this.camera.position.length();
 
-        const overviewSize = Math.min(SIZE_MAX, Math.max(SIZE_MIN, distance * SIZE_PER_DISTANCE));
-        const size = overviewSize + (CLOSE_SIZE - overviewSize) * this.closeMix;
-        const resized = Math.abs(size - this.lastSize) > 0.005;
         const detailRange = this.closeStyle ? CLOSE_DETAIL_DISTANCE : DETAIL_DISTANCE;
-        const detail = detailRange * detailRange;
         for (const entry of this.aircraft.values()) {
-            if (resized) entry.group.scale.setScalar(size);
-            const near = entry.model !== null && entry.group.position.distanceToSquared(this.camera.position) < detail;
+            // One scale law (model-scale.js): the model is a few pixels long at any range, never below its follow-view
+            // size, and the marker symbol that stands in for it at a distance is a little larger.
+            const away = entry.group.position.distanceTo(this.camera.position);
+            const length = modelLength(away);
+            entry.group.scale.setScalar(length);
+            entry.marker.scale.setScalar(markerLength(away, length) / length);
+            const near = entry.model !== null && away < detailRange;
             if (entry.model) entry.model.visible = near;
             entry.marker.visible = !near;
         }
-        if (resized) this.lastSize = size;
+        if (this.scenery) {
+            const terrain = this.close.terrain;
+            const patch = this.closeMix > 0.5 && terrain && terrain.hasCenter ? terrain.center : null;
+            this.scenery.update(dt, this.closeMix, patch, time);
+        }
 
-        this.updateArrows(size);
+        this.updateArrows();
+        this.pulseConflicts(time);
         this.renderer.render(this.scene, this.camera);
         for (const entry of this.aircraft.values()) this.project(entry.group.position, entry);
-        this.drawLabels(distance);
+        this.drawLabels(distance, time);
 
         this.frames++;
         if (time - this.lastFps >= 1000) {
             if (this.fpsLabel) this.fpsLabel.textContent = `${this.frames} FPS (3D)`;
             this.frames = 0;
             this.lastFps = time;
+        }
+    }
+
+    /** True when the user asked the system for less motion; the conflict marks then stay steady. */
+    get reducedMotion() {
+        return Boolean(this.motionQuery && this.motionQuery.matches);
+    }
+
+    /**
+     * Pulses the ring and post of unresolved conflicts through their shared line material. The brightest point of
+     * the cycle is the normal opacity, so the marks never look stronger than before.
+     */
+    pulseConflicts(time) {
+        const still = this.reducedMotion;
+        for (const state in CONFLICT_PULSE) {
+            const spec = CONFLICT_PULSE[state];
+            const wave = 0.5 - 0.5 * Math.cos(((time % spec.period) / spec.period) * Math.PI * 2);
+            this.conflictMaterials.get(state).line.opacity = still ? 1 : 1 - spec.dip * (1 - wave);
         }
     }
 
@@ -1073,7 +1371,7 @@ export class GlobeView {
         if (anim.t >= 1) this.focusAnim = null;
     }
 
-    updateArrows(size) {
+    updateArrows() {
         const entry = this.selectedId == null ? null : this.aircraft.get(this.selectedId);
         if (!entry || this.closeStyle) { // in follow view the HUD shows these directions
             this.hideArrows();
@@ -1081,7 +1379,8 @@ export class GlobeView {
         }
         const flight = entry.data;
         localFrame(flight.lat, flight.lon, UP, EAST, NORTH);
-        const length = size * 2.4;
+        const away = entry.group.position.distanceTo(this.camera.position);
+        const length = markerLength(away, modelLength(away)) * 2.4;
         const set = (arrow, bearing) => {
             bearingVector(bearing, EAST, NORTH, DIR);
             arrow.position.copy(entry.group.position);
@@ -1094,7 +1393,7 @@ export class GlobeView {
         set(this.arrows.track, flight.track);
     }
 
-    drawLabels(distance) {
+    drawLabels(distance, time) {
         const ctx = this.labelCtx;
         ctx.clearRect(0, 0, this.width, this.height);
         ctx.font = '11px "Segoe UI", sans-serif';
@@ -1124,6 +1423,36 @@ export class GlobeView {
                     ctx.arc(screen.sx, screen.sy, 9, 0, Math.PI * 2);
                     ctx.stroke();
                 }
+            }
+        }
+
+        for (const mark of this.conflictMarks) {
+            this.project(mark.position, mark);
+            if (!mark.onScreen) continue;
+            const s = mark.selected ? 8 : 6;
+            const spec = this.reducedMotion ? null : CONFLICT_PULSE[mark.state];
+            const phase = spec ? (time % spec.period) / spec.period : 0;
+            ctx.strokeStyle = mark.color;
+            ctx.lineWidth = 2;
+            if (spec) {
+                // The halo fades in and out, so it never pops when the cycle restarts.
+                ctx.globalAlpha = spec.haloAlpha * Math.sin(Math.PI * phase);
+                ctx.beginPath();
+                ctx.arc(mark.sx, mark.sy, s + spec.halo * phase, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.globalAlpha = 1 - spec.dip * (1 - (0.5 - 0.5 * Math.cos(phase * Math.PI * 2)));
+            }
+            ctx.beginPath();
+            ctx.moveTo(mark.sx, mark.sy - s);
+            ctx.lineTo(mark.sx + s, mark.sy);
+            ctx.lineTo(mark.sx, mark.sy + s);
+            ctx.lineTo(mark.sx - s, mark.sy);
+            ctx.closePath();
+            ctx.stroke();
+            ctx.globalAlpha = 1; // the label stays steady
+            if (mark.label) {
+                ctx.fillStyle = mark.color;
+                ctx.fillText(mark.text, mark.sx + 11, mark.sy + 12);
             }
         }
 
@@ -1171,11 +1500,15 @@ export class GlobeView {
         canvas.removeEventListener('pointermove', this.handlers.move);
         canvas.removeEventListener('pointerleave', this.handlers.leave);
         canvas.removeEventListener('webglcontextlost', this.handlers.lost);
+        if (this.scenery) this.scenery.dispose();
+        if (this.sceneryLibrary) this.sceneryLibrary.dispose();
         this.close.dispose();
         this.controls.dispose();
 
         this.clearRoute();
         this.setPreview(null);
+        this.clearConflicts();
+        this.conflictMaterials.forEach(m => { m.fill.dispose(); m.line.dispose(); });
         this.setAirports([]);
         for (const id of [...this.hazards.keys()]) this.removeHazard(id);
         for (const entry of this.aircraft.values()) this.scene.remove(entry.group);
@@ -1191,6 +1524,7 @@ export class GlobeView {
             this.scene.remove(this.earth);
             disposeObject(this.earth);
         }
+        this.sunUniforms.uCityMap.value.dispose();
         this.markerGeometry.dispose();
         this.markerMaterials.forEach(m => m.dispose());
         this.hazardMaterials.forEach(m => m.dispose());

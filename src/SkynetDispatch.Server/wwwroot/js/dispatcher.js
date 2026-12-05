@@ -21,6 +21,42 @@
 
     let activeShown = -1;
 
+    // ----- conflicts (ConflictPanel keeps the list; both views mark what it publishes) -------------
+    let conflictMarks = [];
+    let conflictSelected = null;
+    let conflictReload = null;
+
+    const conflicts = new ConflictPanel({
+        list: $('conflict-list'),
+        summary: $('conflict-summary'),
+        badge: $('conflicts-badge'),
+        flight: id => renderer.flights.get(id),
+        onSelectFlight: id => selectFlight(id),
+        onChange: (list, selectedId) => {
+            conflictMarks = list;
+            conflictSelected = selectedId;
+            renderer.setConflicts(list, selectedId);
+            if (view.globe) view.globe.setConflicts(list, selectedId);
+        },
+        onFocus: conflict => {
+            if (workspace !== 'map') setWorkspace('map');
+            if (view.mode === '3d' && view.globe && view.globe.followId == null) {
+                view.globe.focusOn(conflict.location.lat, conflict.location.lon);
+            }
+        },
+        onNotice: (text, kind, flightId) => feed(text, kind, flightId),
+        toast: message => toast(message)
+    });
+
+    /** A flight change can end a hold without a conflict broadcast (route approval, event response). */
+    function scheduleConflictReload() {
+        if (conflictReload !== null) return;
+        conflictReload = setTimeout(() => {
+            conflictReload = null;
+            conflicts.load();
+        }, 600);
+    }
+
     const VIEW_KEY = 'skynet.dispatcher.view';
     const view = { mode: '2d', globe: null, loading: null };
     let workspace = 'map';
@@ -162,15 +198,28 @@
                     globe.setSelected(state.selectedId);
                     globe.setSelectedAirport(airportCode);
                     globe.setAirportOverlay(airportOverlay);
+                    globe.setConflicts(conflictMarks, conflictSelected);
                 } catch (error) {
                     globe.dispose();
                     throw error;
                 }
                 view.globe = globe;
+                syncSimTime();
                 return globe;
             })().finally(() => { view.loading = null; });
         }
         return view.loading;
+    }
+
+    /** Keeps the globe's sun on the server's simulation clock; the globe runs its own copy between samples. */
+    async function syncSimTime() {
+        if (!view.globe) return;
+        try {
+            const sample = await Api.get('/api/climate/sample?lat=0&lon=0');
+            if (view.globe) view.globe.setSimTime(Util.date(sample.simulatedAt).getTime());
+        } catch (error) {
+            console.warn('Simulation time is unavailable; the globe keeps its own clock.', error);
+        }
     }
 
     async function switchTo3D() {
@@ -851,7 +900,10 @@
         $('link-state').textContent = 'Live';
         follow.setConnected(true);
         scheduleRefresh(); // the route may have changed while the link was down
+        conflicts.load();  // initial snapshot, and again after every reconnect
     });
+
+    Realtime.on('ConflictsChanged', snapshot => conflicts.apply(snapshot));
 
     Realtime.on('disconnected', () => {
         $('link-state').textContent = 'Reconnecting';
@@ -918,6 +970,7 @@
     Realtime.on('FlightUpdated', info => {
         loadFlights();
         scheduleRefresh(info.flightId);
+        scheduleConflictReload();
     });
     Realtime.on('FlightLanded', info => {
         feed(`${info.callsign} landed`, '', info.flightId);
@@ -935,13 +988,16 @@
 
     renderTerminal();
     setDefaultDeparture();
+    conflicts.load();
     loadReferenceData().then(loadFlights).then(() => {
         let saved = null;
         try { saved = localStorage.getItem(VIEW_KEY); } catch { /* storage unavailable */ }
         if (saved === '3d') switchTo3D();
     });
     setInterval(loadFlights, 5000);
+    setInterval(syncSimTime, 30000);
     setInterval(() => {
+        conflicts.tick();
         renderSchedule();
         renderDock();
         if (state.detail && state.detail.flight.status === 'Scheduled') renderTerminal();

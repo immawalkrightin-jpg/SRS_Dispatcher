@@ -25,6 +25,14 @@ public record FlightView(
 
 public record ActivePath(int FlightId, string Callsign, int? PilotId, IReadOnlyList<GeoPoint> Path);
 
+/// <summary>
+/// Projected positions and altitudes at 0, step, 2*step ... simulated seconds. For a flight under a conflict
+/// hold, Resume* hold the projection as if it were released now.
+/// </summary>
+public record TrackForecast(
+    int FlightId, string Callsign, bool Moving, bool ConflictHold, double ConflictHoldSimSec, double Progress, double TrackDeg,
+    GeoPoint[] Points, double[] Altitudes, GeoPoint[]? ResumePoints, double[]? ResumeAltitudes);
+
 public record DirtyFlight(int FlightId, double Progress, FlightStatus Status);
 
 public class FlightRuntime
@@ -69,25 +77,52 @@ public class FlightRuntime
     public FaultScenario? Fault { get; set; }
     public List<GeoPoint> Path { get; private set; } = new();
 
+    /// <summary>Set while the flight is held by the conflict monitor (or a dispatcher conflict action).</summary>
+    public bool ConflictHold { get; set; }
+
+    /// <summary>Simulated seconds the current conflict hold has lasted.</summary>
+    public double ConflictHoldSimSec { get; set; }
+
+    private const double OffRouteKm = 3;
+
+    /// <summary>
+    /// Predicted position and altitude `seconds` ahead (simulated seconds). A flight that is not Airborne
+    /// stays where it is unless `assumeMoving` is set (used to test whether a conflict hold can be released).
+    /// Flights near their route follow the route; a flight that is off the approved route is projected
+    /// along its current ground track instead.
+    /// </summary>
+    public (GeoPoint Point, double AltitudeFt) PredictAt(double seconds, bool assumeMoving = false)
+    {
+        bool moving = Status == FlightStatus.Airborne || assumeMoving;
+        if (!moving || Path.Count < 2 || seconds <= 0) return (Position, AltitudeFt);
+
+        double speed = GroundSpeedKts > 0 ? GroundSpeedKts : SpeedKts;
+        double km = speed * KnotsToMs * seconds / 1000.0;
+        double progress = TotalKm > 0 ? Math.Min(1, Progress + km / TotalKm) : 1;
+        double altitude = AltitudeAt(progress);
+        if (NonCompliant || Math.Abs(CrossTrackKm) > OffRouteKm) return (Geo.Offset(Position, TrackDeg, km), altitude);
+        return (Locate(progress).Point, altitude);
+    }
+
     // Climb and descent each take about RampKm (12% to 40% of the path), and short paths peak below
     // cruise. _entryAltitudeFt is the altitude held when the current path was assigned in flight.
-    public double AltitudeFt
+    public double AltitudeFt => AltitudeAt(Progress);
+
+    public double AltitudeAt(double progress)
     {
-        get
+        progress = Math.Clamp(progress, 0, 1);
+        if (TotalKm <= 0) return 0;
+        double ramp = Math.Clamp(RampKm / TotalKm, MinRampFraction, MaxRampFraction);
+        double peak = Math.Min(CruiseAltitudeFt, TotalKm * PeakFtPerKm);
+        double descent = Math.Clamp((1 - progress) / ramp, 0, 1);
+        if (_entryAltitudeFt > peak)
         {
-            if (TotalKm <= 0) return 0;
-            double ramp = Math.Clamp(RampKm / TotalKm, MinRampFraction, MaxRampFraction);
-            double peak = Math.Min(CruiseAltitudeFt, TotalKm * PeakFtPerKm);
-            double descent = Math.Clamp((1 - Progress) / ramp, 0, 1);
-            if (_entryAltitudeFt > peak)
-            {
-                return descent < 1
-                    ? peak * descent
-                    : _entryAltitudeFt + (peak - _entryAltitudeFt) * Math.Clamp(Progress / (1 - ramp), 0, 1);
-            }
-            double climb = _entryAltitudeFt + (peak - _entryAltitudeFt) * Math.Clamp(Progress / ramp, 0, 1);
-            return Math.Min(climb, peak * descent);
+            return descent < 1
+                ? peak * descent
+                : _entryAltitudeFt + (peak - _entryAltitudeFt) * Math.Clamp(progress / (1 - ramp), 0, 1);
         }
+        double climb = _entryAltitudeFt + (peak - _entryAltitudeFt) * Math.Clamp(progress / ramp, 0, 1);
+        return Math.Min(climb, peak * descent);
     }
 
     public void Initialize(IEnumerable<GeoPoint> points, double progress)
@@ -290,6 +325,7 @@ public class FlightStateStore
         {
             if (!_flights.TryGetValue(flightId, out var r)) return;
             r.Status = status;
+            r.ConflictHold = false;
             r.Dirty = true;
         }
     }
@@ -310,6 +346,7 @@ public class FlightStateStore
                 r.NonCompliant = true;
             }
             if (r.Status == FlightStatus.Holding) r.Status = FlightStatus.Airborne;
+            r.ConflictHold = false;
             r.Dirty = true;
         }
     }
@@ -322,6 +359,7 @@ public class FlightStateStore
         {
             foreach (var r in _flights.Values)
             {
+                if (r.ConflictHold) r.ConflictHoldSimSec += dt;
                 if (r.Status != FlightStatus.Airborne) continue;
                 r.Step(dt, climate.Sample(r.Position.Lat, r.Position.Lon), Random.Shared);
                 r.Dirty = true;
@@ -333,6 +371,78 @@ public class FlightStateStore
             }
         }
         return landed;
+    }
+
+    public List<TrackForecast> Forecast(double lookaheadSec, double stepSec)
+    {
+        int steps = Math.Max(1, (int)Math.Ceiling(lookaheadSec / stepSec));
+        lock (_gate)
+        {
+            var list = new List<TrackForecast>();
+            foreach (var r in _flights.Values.Where(IsActive))
+            {
+                var points = new GeoPoint[steps + 1];
+                var altitudes = new double[steps + 1];
+                for (int k = 0; k <= steps; k++)
+                {
+                    var predicted = r.PredictAt(k * stepSec);
+                    points[k] = predicted.Point;
+                    altitudes[k] = predicted.AltitudeFt;
+                }
+
+                GeoPoint[]? resumePoints = null;
+                double[]? resumeAltitudes = null;
+                if (r.ConflictHold)
+                {
+                    resumePoints = new GeoPoint[steps + 1];
+                    resumeAltitudes = new double[steps + 1];
+                    for (int k = 0; k <= steps; k++)
+                    {
+                        var predicted = r.PredictAt(k * stepSec, assumeMoving: true);
+                        resumePoints[k] = predicted.Point;
+                        resumeAltitudes[k] = predicted.AltitudeFt;
+                    }
+                }
+
+                list.Add(new TrackForecast(r.FlightId, r.Callsign, r.Status == FlightStatus.Airborne, r.ConflictHold,
+                    r.ConflictHoldSimSec, r.Progress, r.TrackDeg, points, altitudes, resumePoints, resumeAltitudes));
+            }
+            return list;
+        }
+    }
+
+    /// <summary>Holds an airborne flight in place for a conflict. Its route and approval are not touched.</summary>
+    public bool HoldForConflict(int flightId)
+    {
+        lock (_gate)
+        {
+            if (!_flights.TryGetValue(flightId, out var r) || r.Status != FlightStatus.Airborne) return false;
+            r.Status = FlightStatus.Holding;
+            r.ConflictHold = true;
+            r.ConflictHoldSimSec = 0;
+            r.Dirty = true;
+            return true;
+        }
+    }
+
+    /// <summary>True while a conflict hold is stopping the flight.</summary>
+    public bool IsConflictHeld(int flightId)
+    {
+        lock (_gate) return _flights.TryGetValue(flightId, out var r) && r.ConflictHold;
+    }
+
+    /// <summary>Resumes a flight that a conflict hold stopped, on the same route.</summary>
+    public bool ReleaseConflictHold(int flightId)
+    {
+        lock (_gate)
+        {
+            if (!_flights.TryGetValue(flightId, out var r) || !r.ConflictHold) return false;
+            r.ConflictHold = false;
+            r.ConflictHoldSimSec = 0;
+            if (r.Status == FlightStatus.Holding) r.Status = FlightStatus.Airborne;
+            r.Dirty = true;
+            return true;
+        }
     }
 
     public bool SetFault(int flightId, FaultScenario scenario)

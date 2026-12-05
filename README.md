@@ -8,11 +8,9 @@ The dispatcher console brings the flight schedule, live traffic, hazards, route 
 
 Dispatchers can select flights from the schedule and map. Selecting a flight from a list focuses the globe camera; Reset view returns to the overview. The selected flight's compass compares planned heading, aircraft heading and ground track.
 
-Dispatchers can select flights from the schedule and map. The globe focuses on a selected flight, and Reset view returns to the overview. The selected flight's compass compares planned heading, aircraft heading and ground track.
+The follow view is wired to the selected flight and live updates. The globe loads the displaced Earth mesh at `models/Trial to program earth surface/earth_dispatcher.glb`; close view adds a procedural terrain patch, airport landmarks and sparse city buildings. The downloaded mountain and cliff models are not in the live scene yet. They need curated, distance-based detail levels before they can be used without loading the full heavy source models. The terrain is for visual relief, not precise real-world elevation. Flight altitude is adjusted by route length and descends toward arrival; a followed aircraft remains visible after landing.
 
-The follow view is now wired to the selected flight and live updates. It adds a flight HUD, a follow camera, procedural close-view terrain, generated airport landmarks and sparse scenery over land. The terrain is visual relief, not measured real-world elevation. Buildings are illustrative and should leave most of the landscape open. Flight altitude is adjusted by route length and descends toward arrival; a followed aircraft remains visible after landing. These behaviors are present in source, but browser behavior has not been verified in this documentation update.
-
-Longer-term work includes manual flight operation, traffic separation and on-map conflict alerts. The current implementation and open checks are listed in docs/TODO.md.
+Traffic spreading, separation conflict detection (predicted, active and resolved conflicts), dispatcher hold and release actions, and conflict marks on the 2D map and the globe are present in source. Spreading only biases how simulated flights are generated; it does not guarantee collision-free routes, which is why conflicts are detected and shown. None of this has been verified at runtime or in a browser. Longer-term work includes manual flight operation. The current implementation and open checks are listed in docs/TODO.md.
 
 ## Roles and operating rules
 

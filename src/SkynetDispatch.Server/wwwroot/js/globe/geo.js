@@ -4,10 +4,16 @@
 //   +Y = north pole, +Z = (lat 0, lon 0), +X = (lat 0, lon 90E)
 //   position(lat, lon) = ( cos(lat) sin(lon), sin(lat), cos(lat) cos(lon) ) * radius
 //
-// Earth model calibration (measured from models/earth.glb, see docs/FRONTEND_ASSESSMENT.md):
-//   mesh-local axes: +X = (0N, 0E), +Y = (0N, 90E), +Z = north pole
-//   texture: u = (lon + 180) / 360, v = (lat + 90) / 180, v = 0 at the TOP row of the image,
-//   which holds the south pole. The mesh is stretched about 1.05% along its polar axis.
+// Earth model calibration (measured from models/Trial to program earth surface/earth_dispatcher.glb and the
+// earth.py script that generated it):
+//   mesh axes already match the world frame above (+X = (0N, 90E), +Y = north, +Z = (0N, 0E)), so no rotation
+//   and no polar stretch is applied; sea level (and the whole ocean) sits at radius 10 in model units.
+//   Land is displaced outwards by the elevation map (up to about 3.4% of the radius), so the surface is NOT a
+//   perfect sphere: use EarthSurface (earth-surface.js) to get the mesh height at a point.
+//   vertices form a regular grid, row 0 = latitude 90 down to row 270 = latitude -90, column 0 = longitude
+//   -180 to column 540 = longitude 180 (the seam column is duplicated).
+//   texture: u = (lon + 180) / 360, v = (90 - lat) / 180, v = 0 at the TOP row of the image, which holds the
+//   NORTH pole (the opposite of the model used before).
 
 export const GLOBE_RADIUS = 100;                       // scene units
 export const EARTH_RADIUS_KM = 6371.0088;
@@ -16,17 +22,21 @@ export const UNITS_PER_KM = GLOBE_RADIUS / EARTH_RADIUS_KM;
 const DEG = Math.PI / 180;
 const MAX_LAT = 89.9; // keep the east/north frame defined at the poles
 
-// mesh-local (x: lon0, y: lon90E, z: north)  ->  world (x: lon90E, y: north, z: lon0)
+// mesh-local axes equal world axes for the current Earth model; row-major, for Matrix4.set()
 export const EARTH_LOCAL_TO_WORLD = [
+    1, 0, 0, 0,
     0, 1, 0, 0,
     0, 0, 1, 0,
-    1, 0, 0, 0,
     0, 0, 0, 1
-]; // row-major, for Matrix4.set()
+];
 
-// Polar axis of the Earth mesh is longer than its equatorial radius by this factor.
-export const EARTH_POLAR_STRETCH = 9.9757662 / 9.8723135;
-export const EARTH_MESH_EQUATOR_RADIUS = 9.8723135;
+// The current Earth mesh is not stretched along its polar axis.
+export const EARTH_POLAR_STRETCH = 1;
+export const EARTH_MESH_EQUATOR_RADIUS = 10;
+
+// Vertex grid of the Earth mesh (LON_SEGMENTS + 1 by LAT_SEGMENTS + 1 in earth.py).
+export const EARTH_GRID_COLS = 541;
+export const EARTH_GRID_ROWS = 271;
 
 export function clampLat(lat) {
     return Math.max(-MAX_LAT, Math.min(MAX_LAT, lat));

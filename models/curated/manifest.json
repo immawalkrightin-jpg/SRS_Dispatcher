@@ -1,0 +1,952 @@
+{
+  "version": 1,
+  "generated": "2026-12-04T23:15:13.179Z",
+  "lods": [
+    "lod0",
+    "lod1",
+    "lod2"
+  ],
+  "assets": [
+    {
+      "id": "snow-mountain-pack-05-0",
+      "source": "snow_mountain_pack_05.glb",
+      "kind": "mountain",
+      "biomes": [
+        "snow"
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "aspect": 0.2208,
+      "files": {
+        "lod0": "snow-mountain-pack-05-0.lod0.glb",
+        "lod1": "snow-mountain-pack-05-0.lod1.glb",
+        "lod2": "snow-mountain-pack-05-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 9812,
+        "lod1": 5999,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 915240,
+        "lod1": 178700,
+        "lod2": 19736
+      }
+    },
+    {
+      "id": "mountain-low-poly-0",
+      "source": "mountain_low_poly.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "grass",
+        "snow"
+      ],
+      "footprint": [
+        0.4252,
+        1
+      ],
+      "aspect": 0.2666,
+      "files": {
+        "lod0": "mountain-low-poly-0.lod0.glb",
+        "lod1": "mountain-low-poly-0.lod1.glb",
+        "lod2": "mountain-low-poly-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 4082,
+        "lod1": 4082,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 719324,
+        "lod1": 122620,
+        "lod2": 18580
+      }
+    },
+    {
+      "id": "grassy-mountains-with-lakes-0",
+      "source": "grassy_mountains_with_lakes.glb",
+      "kind": "mountain",
+      "biomes": [
+        "grass"
+      ],
+      "footprint": [
+        1,
+        0.8797
+      ],
+      "aspect": 0.1083,
+      "files": {
+        "lod0": "grassy-mountains-with-lakes-0.lod0.glb",
+        "lod1": "grassy-mountains-with-lakes-0.lod1.glb",
+        "lod2": "grassy-mountains-with-lakes-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49998,
+        "lod1": 5891,
+        "lod2": 598
+      },
+      "bytes": {
+        "lod0": 1799036,
+        "lod1": 214900,
+        "lod2": 20188
+      }
+    },
+    {
+      "id": "grassy-mountains-with-lakes-1",
+      "source": "grassy_mountains_with_lakes.glb",
+      "kind": "mountain",
+      "biomes": [
+        "grass"
+      ],
+      "footprint": [
+        0.9998,
+        1
+      ],
+      "aspect": 0.1154,
+      "files": {
+        "lod0": "grassy-mountains-with-lakes-1.lod0.glb",
+        "lod1": "grassy-mountains-with-lakes-1.lod1.glb",
+        "lod2": "grassy-mountains-with-lakes-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 46768,
+        "lod1": 5998,
+        "lod2": 600
+      },
+      "bytes": {
+        "lod0": 2252016,
+        "lod1": 378164,
+        "lod2": 32736
+      }
+    },
+    {
+      "id": "grassy-mountains-with-lakes-2",
+      "source": "grassy_mountains_with_lakes.glb",
+      "kind": "mountain",
+      "biomes": [
+        "grass"
+      ],
+      "footprint": [
+        1,
+        0.9603
+      ],
+      "aspect": 0.1078,
+      "files": {
+        "lod0": "grassy-mountains-with-lakes-2.lod0.glb",
+        "lod1": "grassy-mountains-with-lakes-2.lod1.glb",
+        "lod2": "grassy-mountains-with-lakes-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49998,
+        "lod1": 5912,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 1817596,
+        "lod1": 216248,
+        "lod2": 20292
+      }
+    },
+    {
+      "id": "grassy-mountains-with-lakes-3",
+      "source": "grassy_mountains_with_lakes.glb",
+      "kind": "mountain",
+      "biomes": [
+        "grass"
+      ],
+      "footprint": [
+        0.5714,
+        1
+      ],
+      "aspect": 0.1056,
+      "files": {
+        "lod0": "grassy-mountains-with-lakes-3.lod0.glb",
+        "lod1": "grassy-mountains-with-lakes-3.lod1.glb",
+        "lod2": "grassy-mountains-with-lakes-3.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49998,
+        "lod1": 5981,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 1882268,
+        "lod1": 221076,
+        "lod2": 21600
+      }
+    },
+    {
+      "id": "hero-mountain-0",
+      "source": "hero_mountain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.6986
+      ],
+      "aspect": 0.1618,
+      "files": {
+        "lod0": "hero-mountain-0.lod0.glb",
+        "lod1": "hero-mountain-0.lod1.glb",
+        "lod2": "hero-mountain-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49999,
+        "lod1": 6000,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 1978436,
+        "lod1": 204292,
+        "lod2": 21896
+      }
+    },
+    {
+      "id": "hero-mountain-1",
+      "source": "hero_mountain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.8373
+      ],
+      "aspect": 0.1626,
+      "files": {
+        "lod0": "hero-mountain-1.lod0.glb",
+        "lod1": "hero-mountain-1.lod1.glb",
+        "lod2": "hero-mountain-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49998,
+        "lod1": 5991,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 2120856,
+        "lod1": 244748,
+        "lod2": 27840
+      }
+    },
+    {
+      "id": "hero-mountain-2",
+      "source": "hero_mountain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.3346
+      ],
+      "aspect": 0.08,
+      "files": {
+        "lod0": "hero-mountain-2.lod0.glb",
+        "lod1": "hero-mountain-2.lod1.glb",
+        "lod2": "hero-mountain-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49999,
+        "lod1": 6000,
+        "lod2": 600
+      },
+      "bytes": {
+        "lod0": 1996456,
+        "lod1": 211300,
+        "lod2": 24028
+      }
+    },
+    {
+      "id": "free-mountain-0",
+      "source": "free_mountain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "grass"
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "aspect": 0.1703,
+      "files": {
+        "lod0": "free-mountain-0.lod0.glb",
+        "lod1": "free-mountain-0.lod1.glb",
+        "lod2": "free-mountain-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 50000,
+        "lod1": 5980,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 1829836,
+        "lod1": 229756,
+        "lod2": 32564
+      }
+    },
+    {
+      "id": "free-mountain-1",
+      "source": "free_mountain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "grass"
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "aspect": 0.1679,
+      "files": {
+        "lod0": "free-mountain-1.lod0.glb",
+        "lod1": "free-mountain-1.lod1.glb",
+        "lod2": "free-mountain-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 30878,
+        "lod1": 5993,
+        "lod2": 598
+      },
+      "bytes": {
+        "lod0": 1878932,
+        "lod1": 430912,
+        "lod2": 50332
+      }
+    },
+    {
+      "id": "free-mountain-2",
+      "source": "free_mountain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "grass"
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "aspect": 0.1729,
+      "files": {
+        "lod0": "free-mountain-2.lod0.glb",
+        "lod1": "free-mountain-2.lod1.glb",
+        "lod2": "free-mountain-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49995,
+        "lod1": 5931,
+        "lod2": 593
+      },
+      "bytes": {
+        "lod0": 1862468,
+        "lod1": 204508,
+        "lod2": 26180
+      }
+    },
+    {
+      "id": "free-mountain-3",
+      "source": "free_mountain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "rock",
+        "grass"
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "aspect": 0.1677,
+      "files": {
+        "lod0": "free-mountain-3.lod0.glb",
+        "lod1": "free-mountain-3.lod1.glb",
+        "lod2": "free-mountain-3.lod2.glb"
+      },
+      "tris": {
+        "lod0": 39717,
+        "lod1": 5987,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 1963004,
+        "lod1": 375644,
+        "lod2": 41576
+      }
+    },
+    {
+      "id": "rocky-glacier-snowy-landscape-terrain-0",
+      "source": "rocky_glacier_-_snowy_landscape_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "snow"
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "aspect": 0.1111,
+      "files": {
+        "lod0": "rocky-glacier-snowy-landscape-terrain-0.lod0.glb",
+        "lod1": "rocky-glacier-snowy-landscape-terrain-0.lod1.glb",
+        "lod2": "rocky-glacier-snowy-landscape-terrain-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49999,
+        "lod1": 5980,
+        "lod2": 597
+      },
+      "bytes": {
+        "lod0": 2114196,
+        "lod1": 365700,
+        "lod2": 35044
+      }
+    },
+    {
+      "id": "rocky-glacier-snowy-landscape-terrain-1",
+      "source": "rocky_glacier_-_snowy_landscape_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.9463
+      ],
+      "aspect": 0.114,
+      "files": {
+        "lod0": "rocky-glacier-snowy-landscape-terrain-1.lod0.glb",
+        "lod1": "rocky-glacier-snowy-landscape-terrain-1.lod1.glb",
+        "lod2": "rocky-glacier-snowy-landscape-terrain-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49999,
+        "lod1": 5994,
+        "lod2": 600
+      },
+      "bytes": {
+        "lod0": 2014400,
+        "lod1": 346864,
+        "lod2": 30172
+      }
+    },
+    {
+      "id": "rocky-glacier-snowy-landscape-terrain-2",
+      "source": "rocky_glacier_-_snowy_landscape_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.7785
+      ],
+      "aspect": 0.1132,
+      "files": {
+        "lod0": "rocky-glacier-snowy-landscape-terrain-2.lod0.glb",
+        "lod1": "rocky-glacier-snowy-landscape-terrain-2.lod1.glb",
+        "lod2": "rocky-glacier-snowy-landscape-terrain-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49999,
+        "lod1": 5998,
+        "lod2": 600
+      },
+      "bytes": {
+        "lod0": 1959012,
+        "lod1": 340744,
+        "lod2": 30572
+      }
+    },
+    {
+      "id": "rocky-glacier-snowy-landscape-terrain-3",
+      "source": "rocky_glacier_-_snowy_landscape_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.5755
+      ],
+      "aspect": 0.106,
+      "files": {
+        "lod0": "rocky-glacier-snowy-landscape-terrain-3.lod0.glb",
+        "lod1": "rocky-glacier-snowy-landscape-terrain-3.lod1.glb",
+        "lod2": "rocky-glacier-snowy-landscape-terrain-3.lod2.glb"
+      },
+      "tris": {
+        "lod0": 50000,
+        "lod1": 5999,
+        "lod2": 600
+      },
+      "bytes": {
+        "lod0": 1967628,
+        "lod1": 345488,
+        "lod2": 34140
+      }
+    },
+    {
+      "id": "peak-cliff-mountain-rock-0",
+      "source": "peak_cliff_mountain_rock.glb",
+      "kind": "cliff",
+      "biomes": [
+        "rock",
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.9959
+      ],
+      "aspect": 0.8886,
+      "files": {
+        "lod0": "peak-cliff-mountain-rock-0.lod0.glb",
+        "lod1": "peak-cliff-mountain-rock-0.lod1.glb",
+        "lod2": "peak-cliff-mountain-rock-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 74002,
+        "lod1": 72931,
+        "lod2": 72931
+      },
+      "bytes": {
+        "lod0": 4686208,
+        "lod1": 4479112,
+        "lod2": 4442648
+      }
+    },
+    {
+      "id": "peak-cliff-mountain-rock-1",
+      "source": "peak_cliff_mountain_rock.glb",
+      "kind": "cliff",
+      "biomes": [
+        "rock",
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.9954
+      ],
+      "aspect": 0.8488,
+      "files": {
+        "lod0": "peak-cliff-mountain-rock-1.lod0.glb",
+        "lod1": "peak-cliff-mountain-rock-1.lod1.glb",
+        "lod2": "peak-cliff-mountain-rock-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 35802,
+        "lod1": 6694,
+        "lod2": 6372
+      },
+      "bytes": {
+        "lod0": 1536984,
+        "lod1": 435764,
+        "lod2": 383828
+      }
+    },
+    {
+      "id": "peak-cliff-mountain-rock-2",
+      "source": "peak_cliff_mountain_rock.glb",
+      "kind": "cliff",
+      "biomes": [
+        "rock",
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.9954
+      ],
+      "aspect": 0.5733,
+      "files": {
+        "lod0": "peak-cliff-mountain-rock-2.lod0.glb",
+        "lod1": "peak-cliff-mountain-rock-2.lod1.glb",
+        "lod2": "peak-cliff-mountain-rock-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 21431,
+        "lod1": 6820,
+        "lod2": 6560
+      },
+      "bytes": {
+        "lod0": 1158056,
+        "lod1": 453604,
+        "lod2": 404764
+      }
+    },
+    {
+      "id": "peak-cliff-mountain-rock-3",
+      "source": "peak_cliff_mountain_rock.glb",
+      "kind": "cliff",
+      "biomes": [
+        "rock",
+        "snow"
+      ],
+      "footprint": [
+        1,
+        0.9962
+      ],
+      "aspect": 0.4441,
+      "files": {
+        "lod0": "peak-cliff-mountain-rock-3.lod0.glb",
+        "lod1": "peak-cliff-mountain-rock-3.lod1.glb",
+        "lod2": "peak-cliff-mountain-rock-3.lod2.glb"
+      },
+      "tris": {
+        "lod0": 52200,
+        "lod1": 12779,
+        "lod2": 12774
+      },
+      "bytes": {
+        "lod0": 2322096,
+        "lod1": 801396,
+        "lod2": 764836
+      }
+    },
+    {
+      "id": "desert-cliffs-terrain-scan-0",
+      "source": "desert_cliffs_terrain_scan.glb",
+      "kind": "cliff",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        1,
+        0.8171
+      ],
+      "aspect": 0.2826,
+      "files": {
+        "lod0": "desert-cliffs-terrain-scan-0.lod0.glb",
+        "lod1": "desert-cliffs-terrain-scan-0.lod1.glb",
+        "lod2": "desert-cliffs-terrain-scan-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49997,
+        "lod1": 5991,
+        "lod2": 2146
+      },
+      "bytes": {
+        "lod0": 2716696,
+        "lod1": 363388,
+        "lod2": 134312
+      }
+    },
+    {
+      "id": "desert-cliffs-terrain-scan-1",
+      "source": "desert_cliffs_terrain_scan.glb",
+      "kind": "cliff",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        0.9341,
+        1
+      ],
+      "aspect": 0.2766,
+      "files": {
+        "lod0": "desert-cliffs-terrain-scan-1.lod0.glb",
+        "lod1": "desert-cliffs-terrain-scan-1.lod1.glb",
+        "lod2": "desert-cliffs-terrain-scan-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49998,
+        "lod1": 5936,
+        "lod2": 992
+      },
+      "bytes": {
+        "lod0": 2313160,
+        "lod1": 254156,
+        "lod2": 56404
+      }
+    },
+    {
+      "id": "desert-cliffs-terrain-scan-2",
+      "source": "desert_cliffs_terrain_scan.glb",
+      "kind": "cliff",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        1,
+        0.7003
+      ],
+      "aspect": 0.2429,
+      "files": {
+        "lod0": "desert-cliffs-terrain-scan-2.lod0.glb",
+        "lod1": "desert-cliffs-terrain-scan-2.lod1.glb",
+        "lod2": "desert-cliffs-terrain-scan-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49989,
+        "lod1": 5999,
+        "lod2": 1113
+      },
+      "bytes": {
+        "lod0": 2757896,
+        "lod1": 355148,
+        "lod2": 73516
+      }
+    },
+    {
+      "id": "desert-cliffs-terrain-scan-3",
+      "source": "desert_cliffs_terrain_scan.glb",
+      "kind": "cliff",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        0.6446,
+        1
+      ],
+      "aspect": 0.233,
+      "files": {
+        "lod0": "desert-cliffs-terrain-scan-3.lod0.glb",
+        "lod1": "desert-cliffs-terrain-scan-3.lod1.glb",
+        "lod2": "desert-cliffs-terrain-scan-3.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49988,
+        "lod1": 5995,
+        "lod2": 2407
+      },
+      "bytes": {
+        "lod0": 2627968,
+        "lod1": 349236,
+        "lod2": 146220
+      }
+    },
+    {
+      "id": "wethumid-desert-terrain-0",
+      "source": "wethumid_desert_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        1,
+        1
+      ],
+      "aspect": 0.0495,
+      "files": {
+        "lod0": "wethumid-desert-terrain-0.lod0.glb",
+        "lod1": "wethumid-desert-terrain-0.lod1.glb",
+        "lod2": "wethumid-desert-terrain-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49997,
+        "lod1": 5980,
+        "lod2": 592
+      },
+      "bytes": {
+        "lod0": 3166240,
+        "lod1": 458012,
+        "lod2": 39584
+      }
+    },
+    {
+      "id": "wethumid-desert-terrain-1",
+      "source": "wethumid_desert_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        1,
+        0.6879
+      ],
+      "aspect": 0.0589,
+      "files": {
+        "lod0": "wethumid-desert-terrain-1.lod0.glb",
+        "lod1": "wethumid-desert-terrain-1.lod1.glb",
+        "lod2": "wethumid-desert-terrain-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 50000,
+        "lod1": 5999,
+        "lod2": 600
+      },
+      "bytes": {
+        "lod0": 2983224,
+        "lod1": 465228,
+        "lod2": 34416
+      }
+    },
+    {
+      "id": "wethumid-desert-terrain-2",
+      "source": "wethumid_desert_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        1,
+        0.7869
+      ],
+      "aspect": 0.0484,
+      "files": {
+        "lod0": "wethumid-desert-terrain-2.lod0.glb",
+        "lod1": "wethumid-desert-terrain-2.lod1.glb",
+        "lod2": "wethumid-desert-terrain-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 50000,
+        "lod1": 5904,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 2966936,
+        "lod1": 439788,
+        "lod2": 35856
+      }
+    },
+    {
+      "id": "wethumid-desert-terrain-3",
+      "source": "wethumid_desert_-_terrain.glb",
+      "kind": "mountain",
+      "biomes": [
+        "desert"
+      ],
+      "footprint": [
+        1,
+        0.5244
+      ],
+      "aspect": 0.0402,
+      "files": {
+        "lod0": "wethumid-desert-terrain-3.lod0.glb",
+        "lod1": "wethumid-desert-terrain-3.lod1.glb",
+        "lod2": "wethumid-desert-terrain-3.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49999,
+        "lod1": 5999,
+        "lod2": 597
+      },
+      "bytes": {
+        "lod0": 2961332,
+        "lod1": 492300,
+        "lod2": 39776
+      }
+    },
+    {
+      "id": "volcano-terrain-environment-0",
+      "source": "volcano_terrain__environment.glb",
+      "kind": "mountain",
+      "biomes": [
+        "volcanic",
+        "rock"
+      ],
+      "footprint": [
+        0.9721,
+        1
+      ],
+      "aspect": 0.2503,
+      "files": {
+        "lod0": "volcano-terrain-environment-0.lod0.glb",
+        "lod1": "volcano-terrain-environment-0.lod1.glb",
+        "lod2": "volcano-terrain-environment-0.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49996,
+        "lod1": 6000,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 2295036,
+        "lod1": 259868,
+        "lod2": 26704
+      }
+    },
+    {
+      "id": "volcano-terrain-environment-1",
+      "source": "volcano_terrain__environment.glb",
+      "kind": "mountain",
+      "biomes": [
+        "volcanic",
+        "rock"
+      ],
+      "footprint": [
+        0.8945,
+        1
+      ],
+      "aspect": 0.2452,
+      "files": {
+        "lod0": "volcano-terrain-environment-1.lod0.glb",
+        "lod1": "volcano-terrain-environment-1.lod1.glb",
+        "lod2": "volcano-terrain-environment-1.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49993,
+        "lod1": 5972,
+        "lod2": 599
+      },
+      "bytes": {
+        "lod0": 2194860,
+        "lod1": 206484,
+        "lod2": 19376
+      }
+    },
+    {
+      "id": "volcano-terrain-environment-2",
+      "source": "volcano_terrain__environment.glb",
+      "kind": "mountain",
+      "biomes": [
+        "volcanic",
+        "rock"
+      ],
+      "footprint": [
+        0.9971,
+        1
+      ],
+      "aspect": 0.2406,
+      "files": {
+        "lod0": "volcano-terrain-environment-2.lod0.glb",
+        "lod1": "volcano-terrain-environment-2.lod1.glb",
+        "lod2": "volcano-terrain-environment-2.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49986,
+        "lod1": 5944,
+        "lod2": 598
+      },
+      "bytes": {
+        "lod0": 2365912,
+        "lod1": 242920,
+        "lod2": 19780
+      }
+    },
+    {
+      "id": "volcano-terrain-environment-3",
+      "source": "volcano_terrain__environment.glb",
+      "kind": "mountain",
+      "biomes": [
+        "volcanic",
+        "rock"
+      ],
+      "footprint": [
+        1,
+        0.7266
+      ],
+      "aspect": 0.2283,
+      "files": {
+        "lod0": "volcano-terrain-environment-3.lod0.glb",
+        "lod1": "volcano-terrain-environment-3.lod1.glb",
+        "lod2": "volcano-terrain-environment-3.lod2.glb"
+      },
+      "tris": {
+        "lod0": 49977,
+        "lod1": 5925,
+        "lod2": 594
+      },
+      "bytes": {
+        "lod0": 2175084,
+        "lod1": 182456,
+        "lod2": 19760
+      }
+    }
+  ]
+}

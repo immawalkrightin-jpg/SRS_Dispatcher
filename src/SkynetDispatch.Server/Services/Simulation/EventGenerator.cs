@@ -24,18 +24,32 @@ public class EventGenerator(IOptions<SimulationOptions> options)
         EventType.MedicalEmergency, EventType.TechnicalFault, EventType.SevereWeather
     };
 
+    private readonly RecentTraffic _recent = new(options.Value.RecentCorridorMemory);
+
     public double EventRate { get; set; } = options.Value.EventRate;
 
     public double NonComplianceRate { get; set; } = options.Value.NonComplianceRate;
 
-    public Flight GenerateFlight(IReadOnlyList<Airport> airports, IReadOnlyList<Aircraft> aircraft, int dispatcherId)
+    public Flight GenerateFlight(IReadOnlyList<Airport> airports, IReadOnlyList<Aircraft> aircraft, int dispatcherId, TrafficLoad? load = null)
     {
         var rng = Random.Shared;
+        load ??= new TrafficLoad();
+        if (!load.HasRecent) load.SetRecent(_recent.Snapshot());
+        double maxRange = aircraft.Count == 0 ? 0 : aircraft.Max(a => a.RangeKm);
+        bool relaxed = false;
         for (int attempt = 0; attempt < 40; attempt++)
         {
-            var origin = airports[rng.Next(airports.Count)];
-            var destination = airports[rng.Next(airports.Count)];
-            if (origin.AirportId == destination.AirportId) continue;
+            // Weighted choice (see TrafficPlanner). Strict mode honours the caps. When it has no pair left (every
+            // corridor or airport is full) or keeps failing the route and aircraft checks below, relaxed mode takes
+            // over: caps become steep penalties, so the least busy corridors are still preferred.
+            if (attempt >= 20) relaxed = true;
+            var (origin, destination) = TrafficPlanner.PickPair(airports, maxRange, load, options.Value, rng, relaxed);
+            if (origin == null || destination == null)
+            {
+                if (relaxed) break; // no airport pair is in range at all; more attempts cannot change that
+                relaxed = true;
+                continue;
+            }
 
             var route = RouteBuilder.Direct(origin, destination);
             if (route.DistanceKm < 400 || route.DistanceKm > 5000) continue;
@@ -44,6 +58,10 @@ public class EventGenerator(IOptions<SimulationOptions> options)
             if (candidates.Count == 0) continue;
             var chosen = candidates[rng.Next(candidates.Count)];
 
+            double bearing = Geo.Bearing(origin.Point, destination.Point);
+            var departure = TrafficPlanner.PickDeparture(origin, load, options.Value, rng);
+            int level = TrafficPlanner.PickLevel(bearing, origin, destination, load, options.Value, rng);
+
             var flight = new Flight
             {
                 Callsign = $"SKY{rng.Next(1000, 10000)}",
@@ -51,16 +69,20 @@ public class EventGenerator(IOptions<SimulationOptions> options)
                 Route = route,
                 DispatcherId = dispatcherId,
                 Status = FlightStatus.Scheduled,
-                DepartureTime = DateTime.UtcNow.AddSeconds(rng.Next(5, Math.Max(6, options.Value.DepartureWindowSec))),
+                DepartureTime = departure,
                 IsSimulated = true,
                 Briefing = new Briefing
                 {
-                    HeadingDeg = Math.Round(Geo.Bearing(origin.Point, destination.Point)),
-                    AltitudeFt = rng.Next(28, 40) * 1000,
+                    HeadingDeg = Math.Round(bearing),
+                    AltitudeFt = level,
                     SpeedKts = rng.Next(430, 500),
                     SubmittedAt = DateTime.UtcNow
                 }
             };
+
+            load.Add(new PlannedLeg(origin.AirportId, destination.AirportId, origin.Point, destination.Point, level, departure));
+            _recent.Add(origin.AirportId, destination.AirportId);
+            load.SetRecent(_recent.Snapshot());
 
             int passengers = rng.Next(0, 4);
             for (int i = 0; i < passengers; i++)

@@ -34,6 +34,7 @@ builder.Services.AddSingleton<SimulationClock>();
 builder.Services.AddSingleton<ClimateField>();
 builder.Services.AddSingleton<FaultInjector>();
 builder.Services.AddSingleton<TelemetryService>();
+builder.Services.AddSingleton<ConflictMonitor>();
 builder.Services.AddSingleton<Notifier>();
 
 builder.Services.AddScoped<IRoutingStrategy, ShortestPathStrategy>();
@@ -64,9 +65,10 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 // The 3D assets live in the repository's models/ folder, outside wwwroot. They are served
-// from /models so the browser loads them locally; .glb has no default content type.
+// from /models so the browser loads them locally; .glb and .shp have no default content type.
 var modelTypes = new FileExtensionContentTypeProvider();
 modelTypes.Mappings[".glb"] = "model/gltf-binary";
+modelTypes.Mappings[".shp"] = "application/octet-stream"; // populated-place points used for scenery cues
 var modelsDirectory = FindModelsDirectory(app.Environment.ContentRootPath);
 if (modelsDirectory is not null)
 {
@@ -94,7 +96,7 @@ static string? FindModelsDirectory(string start)
     for (var depth = 0; directory is not null && depth < 5; depth++, directory = directory.Parent)
     {
         var candidate = Path.Combine(directory.FullName, "models");
-        if (File.Exists(Path.Combine(candidate, "earth.glb"))) return candidate;
+        if (File.Exists(Path.Combine(candidate, "Trial to program earth surface", "earth_dispatcher.glb"))) return candidate;
     }
     return null;
 }

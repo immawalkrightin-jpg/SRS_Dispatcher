@@ -1,66 +1,48 @@
-// Sparse country scenery for the follow view: a few small low buildings scattered over land around
-// the terrain patch. Deterministic (a jittered grid hashed by cell index, so a place always looks the
-// same), land-only (LandMask country outlines plus the Earth image water estimate) and lowland-only
-// (never on hills, so no relief data is needed beyond the terrain patch's own function).
+// Airport structures for the follow view: a terminal, two hangars and a control tower beside each generated
+// runway. The open countryside is left empty. These are plain instanced boxes, so nothing is downloaded.
 //
-// Most of the landscape stays empty. Open country gets a lone farm or hamlet now and then; towns are
-// only suggested a little more densely around airports (a city is where an airport is), and a few
-// large metropolitan airports get a wider and somewhat denser ring. Airport props own the area close
-// to each airport, so none of this is placed there.
+// A structure is placed only when it is close to its airport, its centre and corners are land (LandMask, which
+// also checks the Earth image through EarthSampler), the ground under it is nearly level and no curated
+// mountain covers it.
 
 import * as THREE from 'three';
-import { GLOBE_RADIUS as R, geoToVec, localFrame } from './geo.js';
+import { GLOBE_RADIUS as R, geoToVec, localFrame, bearingVector } from './geo.js';
 import { TERRAIN_LIFT } from './terrain-patch.js';
-import { smoothstep } from './noise.js';
-import { METRO_AIRPORTS } from './airport-props.js';
 
 const DEG = Math.PI / 180;
-const RADIUS_UNITS = 4.4;        // inside the terrain patch's fully opaque zone (about 5 units)
-const CELL_UNITS = 0.45;         // one candidate site per cell
-const MAX_LAT = 72;
-const OPEN_CHANCE = 0.035;       // open country: roughly one site in thirty cells
-const AIRPORT_CLEAR = 1.4;       // airport props own this circle
-const TOWN = { radius: 3.2, chance: 0.2, cluster: 2 };
-const METRO = { radius: 5.0, chance: 0.38, cluster: 3 };
-const LAND_MARGIN_DEG = 0.12;    // coast and border buffer around a site (about 0.2 units)
-const MAX_RELIEF = 0.012;        // only on flat ground, so buildings never sit on slopes
-const SINK = 0.01;               // buildings start below the ground so slopes in the mesh cannot expose them
-const SPREAD = 0.12;             // cluster radius (units)
-const FOOTPRINT = [0.009, 0.02];
-const HEIGHT = [0.004, 0.012];
-const MAX_INSTANCES = 500;
-const RECENTER_UNITS = 0.02;
-const PALETTE = ['#d9cdb8', '#c4c9cf', '#e8e4dc', '#b9a58b', '#9aa4ad', '#cfc3a9'].map(c => new THREE.Color(c));
+const MAX_RADIUS = 0.025;      // scene units from the airport centre (about 1.6 km)
+const MAX_SLOPE = 0.05;        // height difference across a footprint divided by its diagonal
+const LIFT = 0.0001;
 
-const SITE = new THREE.Vector3();
-const UPV = new THREE.Vector3();
-const EASTV = new THREE.Vector3();
-const NORTHV = new THREE.Vector3();
-const POS = new THREE.Vector3();
-const PLACE = new THREE.Vector3();
-const FWDV = new THREE.Vector3();
-const SIDEV = new THREE.Vector3();
+// At runway layout scale 1, in scene units: along the runway, away from it, length, height, depth, color.
+const STRUCTURES = [
+    [0, 0.0115, 0.012, 0.0008, 0.0025, '#c3c9cf'],        // terminal
+    [-0.012, 0.013, 0.0045, 0.0012, 0.0045, '#8f989f'],   // hangar
+    [0.0135, 0.013, 0.0045, 0.0012, 0.0045, '#8f989f'],   // hangar
+    [0.0085, 0.0115, 0.0006, 0.0025, 0.0006, '#d8dde2']   // control tower
+];
+
+const CENTER = new THREE.Vector3();
+const UP = new THREE.Vector3();
+const EAST = new THREE.Vector3();
+const NORTH = new THREE.Vector3();
+const DIR = new THREE.Vector3();
+const SIDE = new THREE.Vector3();
+const POINT = new THREE.Vector3();
+const NORMAL = new THREE.Vector3();
+const FORWARD = new THREE.Vector3();
+const RIGHT = new THREE.Vector3();
 const BASIS = new THREE.Matrix4();
 const QUAT = new THREE.Quaternion();
 const SCALE = new THREE.Vector3();
+const COLOR = new THREE.Color();
 
-function cellRandom(i, j) {
-    let a = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x9E3779B9) >>> 0;
-    return () => {
-        a = (a + 0x6D2B79F5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+function latOf(v) {
+    return Math.asin(Math.min(1, Math.max(-1, v.y / (v.length() || 1)))) / DEG;
 }
 
-function unitsBetween(a, b) {
-    return Math.acos(Math.min(1, Math.max(-1, a.dot(b)))) * R;
-}
-
-function wrapLon(lon) {
-    return ((lon + 540) % 360) - 180;
+function lonOf(v) {
+    return Math.atan2(v.x, v.z) / DEG;
 }
 
 export class LandscapeProps {
@@ -68,20 +50,23 @@ export class LandscapeProps {
         this.group = new THREE.Group();
         this.group.visible = false;
         this.land = null;
-        this.probe = null;          // (lat, lon) => terrain height above R + TERRAIN_LIFT, in units
-        this.airports = [];         // { vec, metro }
-        this.center = new THREE.Vector3();
+        this.ground = null;         // (lat, lon) => ground height above the globe radius
+        this.probe = null;          // (lat, lon) => relief on top of the ground
+        this.layout = null;         // (airport code) => runway { heading, side, scale }
+        this.exclude = null;        // (lat, lon) => true under curated mountains
+        this.airports = [];
         this.built = false;
         this.mesh = null;
-        this.material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0.05 });
         this.geometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+        this.material = new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0 });
+    }
+
+    get hasContent() {
+        return this.mesh !== null;
     }
 
     setAirports(airports) {
-        this.airports = (airports || []).map(a => ({
-            vec: geoToVec(a.latitude, a.longitude, 1, new THREE.Vector3()),
-            metro: METRO_AIRPORTS.has(String(a.code))
-        }));
+        this.airports = airports || [];
         this.invalidate();
     }
 
@@ -90,8 +75,23 @@ export class LandscapeProps {
         this.invalidate();
     }
 
+    setGround(ground) {
+        this.ground = ground;
+        this.invalidate();
+    }
+
     setProbe(probe) {
         this.probe = probe;
+        this.invalidate();
+    }
+
+    setLayout(layout) {
+        this.layout = layout;
+        this.invalidate();
+    }
+
+    setExclude(exclude) {
+        this.exclude = exclude;
         this.invalidate();
     }
 
@@ -99,117 +99,85 @@ export class LandscapeProps {
         this.built = false;
     }
 
-    /** Rebuilds around `center` (a unit vector, the terrain patch centre) when it has moved. */
-    update(center) {
-        if (!this.land || !this.probe) return;
-        if (this.built && unitsBetween(center, this.center) < RECENTER_UNITS) return;
-        this.build(center);
+    update() {
+        if (this.built || !this.land || !this.ground || !this.probe || !this.layout) return;
+        this.built = true;
+        try {
+            this.build();
+        } catch (error) {
+            console.warn('Airport structures could not be built.', error);
+            this.clear();
+        }
     }
 
     clear() {
         if (!this.mesh) return;
         this.group.remove(this.mesh);
-        this.mesh.dispose();
+        this.mesh.dispose(); // instance buffers; geometry and material are reused until dispose()
         this.mesh = null;
     }
 
-    build(center) {
-        this.clear();
-        this.center.copy(center);
-        this.built = true;
-
-        const lat0 = Math.asin(Math.min(1, Math.max(-1, center.y))) / DEG;
-        const lon0 = Math.atan2(center.x, center.z) / DEG;
-        const reach = RADIUS_UNITS + METRO.radius;
-        const near = this.airports.filter(a => unitsBetween(a.vec, center) < reach);
-
-        const boxes = [];
-        const latSpan = RADIUS_UNITS / R / DEG;
-        const dLat = CELL_UNITS / R / DEG;
-        const iFrom = Math.floor((lat0 - latSpan) / dLat);
-        const iTo = Math.ceil((lat0 + latSpan) / dLat);
-        for (let i = iFrom; i <= iTo && boxes.length < MAX_INSTANCES; i++) {
-            const rowLat = i * dLat;
-            if (Math.abs(rowLat) > MAX_LAT) continue;
-            const cosLat = Math.max(0.2, Math.cos(rowLat * DEG));
-            const lonStep = dLat / cosLat;
-            const lonSpan = latSpan / cosLat;
-            const jFrom = Math.floor((lon0 - lonSpan) / lonStep);
-            const jTo = Math.ceil((lon0 + lonSpan) / lonStep);
-            for (let j = jFrom; j <= jTo && boxes.length < MAX_INSTANCES; j++) {
-                this.site(i, j, dLat, lonStep, center, near, boxes);
-            }
-        }
-
-        if (!boxes.length) return;
-        this.mesh = new THREE.InstancedMesh(this.geometry, this.material, boxes.length);
-        boxes.forEach((box, k) => {
-            this.mesh.setMatrixAt(k, box.matrix);
-            this.mesh.setColorAt(k, box.color);
-        });
-        this.mesh.instanceMatrix.needsUpdate = true;
-        if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
-        this.group.add(this.mesh);
+    /** World direction (unit vector) `along`/`across` units from the current airport. */
+    at(along, across, out) {
+        return out.copy(CENTER).multiplyScalar(R)
+            .addScaledVector(DIR, along)
+            .addScaledVector(SIDE, across)
+            .normalize();
     }
 
-    /** One candidate site; appends its buildings to `boxes` when it passes every test. */
-    site(i, j, dLat, lonStep, center, near, boxes) {
-        const rand = cellRandom(i, j);
-        const roll = rand();
-        const lat = (i + rand()) * dLat;
-        const lon = (j + rand()) * lonStep;
-        const yawBase = rand() * Math.PI * 2;
-        geoToVec(lat, lon, 1, SITE);
-        if (unitsBetween(SITE, center) > RADIUS_UNITS) return;
-
-        let chance = OPEN_CHANCE;
-        let cluster = 1;
-        for (const airport of near) {
-            const d = unitsBetween(SITE, airport.vec);
-            if (d < AIRPORT_CLEAR) return;
-            const kind = airport.metro ? METRO : TOWN;
-            if (d >= kind.radius) continue;
-            const weight = 1 - smoothstep(AIRPORT_CLEAR, kind.radius, d); // 1 beside the airport, 0 at the edge
-            chance = Math.max(chance, OPEN_CHANCE + (kind.chance - OPEN_CHANCE) * weight);
-            cluster = Math.max(cluster, 1 + Math.round((kind.cluster - 1) * weight));
+    /** True when the footprint is land, nearly level and clear of curated mountains. */
+    usable(along, across, length, depth) {
+        let low = Infinity;
+        let high = -Infinity;
+        for (const [a, c] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+            this.at(along + (a * length) / 2, across + (c * depth) / 2, POINT);
+            const lat = latOf(POINT);
+            const lon = lonOf(POINT);
+            if (!this.land.isLand(lat, lon)) return false;
+            if (this.exclude && this.exclude(lat, lon)) return false;
+            const height = this.ground(lat, lon) + this.probe(lat, lon);
+            low = Math.min(low, height);
+            high = Math.max(high, height);
         }
-        if (roll > chance) return;
+        return (high - low) / Math.hypot(length, depth) <= MAX_SLOPE;
+    }
 
-        const siteLon = wrapLon(lon);
-        if (!this.land.isLandBuffered(lat, siteLon, LAND_MARGIN_DEG)) return;
-        const siteRelief = this.probe(lat, siteLon);
-        if (siteRelief > MAX_RELIEF) return;
-
-        localFrame(lat, lon, UPV, EASTV, NORTHV);
-        const count = 1 + Math.floor(rand() * cluster);
-        for (let k = 0; k < count; k++) {
-            const angle = rand() * Math.PI * 2;
-            const distance = k === 0 ? 0 : SPREAD * (0.35 + 0.65 * rand());
-            const footA = FOOTPRINT[0] + rand() * (FOOTPRINT[1] - FOOTPRINT[0]);
-            const footB = FOOTPRINT[0] + rand() * (FOOTPRINT[1] - FOOTPRINT[0]);
-            const height = HEIGHT[0] + rand() * rand() * (HEIGHT[1] - HEIGHT[0]);
-            const color = PALETTE[Math.floor(rand() * PALETTE.length)];
-            const yaw = yawBase + (rand() - 0.5) * 0.6;
-
-            POS.copy(UPV)
-                .addScaledVector(EASTV, (Math.cos(angle) * distance) / R)
-                .addScaledVector(NORTHV, (Math.sin(angle) * distance) / R)
-                .normalize();
-            const boxLat = Math.asin(Math.min(1, Math.max(-1, POS.y))) / DEG;
-            const boxLon = wrapLon(Math.atan2(POS.x, POS.z) / DEG);
-            const relief = k === 0 ? siteRelief : this.probe(boxLat, boxLon);
-            if (relief > MAX_RELIEF) continue;
-
-            PLACE.copy(POS).multiplyScalar(R + TERRAIN_LIFT + relief - SINK);
-            FWDV.copy(EASTV).multiplyScalar(Math.cos(yaw)).addScaledVector(NORTHV, Math.sin(yaw));
-            FWDV.addScaledVector(POS, -FWDV.dot(POS)).normalize();
-            SIDEV.crossVectors(FWDV, POS);
-            BASIS.makeBasis(FWDV, POS, SIDEV);
-            QUAT.setFromRotationMatrix(BASIS);
-            SCALE.set(footA, height + SINK, footB);
-            boxes.push({ matrix: new THREE.Matrix4().compose(PLACE, QUAT, SCALE), color });
-            if (boxes.length >= MAX_INSTANCES) return;
+    build() {
+        this.clear();
+        const placed = [];
+        for (const airport of this.airports) {
+            const layout = this.layout(String(airport.code));
+            if (!layout) continue;
+            geoToVec(airport.latitude, airport.longitude, 1, CENTER);
+            localFrame(airport.latitude, airport.longitude, UP, EAST, NORTH);
+            bearingVector(layout.heading, EAST, NORTH, DIR);
+            SIDE.crossVectors(DIR, UP);
+            for (const [a, c, l, height, depth, color] of STRUCTURES) {
+                const along = a * layout.scale;
+                const across = c * layout.side;
+                const length = l * layout.scale;
+                if (Math.hypot(along, across) > MAX_RADIUS || !this.usable(along, across, length, depth)) continue;
+                this.at(along, across, NORMAL);
+                const lat = latOf(NORMAL);
+                const lon = lonOf(NORMAL);
+                POINT.copy(NORMAL).multiplyScalar(R + this.ground(lat, lon) + this.probe(lat, lon) + TERRAIN_LIFT + LIFT);
+                FORWARD.copy(DIR).addScaledVector(NORMAL, -DIR.dot(NORMAL)).normalize();
+                RIGHT.crossVectors(FORWARD, NORMAL);
+                BASIS.makeBasis(FORWARD, NORMAL, RIGHT);
+                QUAT.setFromRotationMatrix(BASIS);
+                SCALE.set(length, height, depth);
+                placed.push({ matrix: new THREE.Matrix4().compose(POINT, QUAT, SCALE), color });
+            }
         }
+        if (!placed.length) return;
+        this.mesh = new THREE.InstancedMesh(this.geometry, this.material, placed.length);
+        placed.forEach((item, i) => {
+            this.mesh.setMatrixAt(i, item.matrix);
+            this.mesh.setColorAt(i, COLOR.set(item.color));
+        });
+        this.mesh.instanceMatrix.needsUpdate = true;
+        this.mesh.instanceColor.needsUpdate = true;
+        this.group.add(this.mesh);
     }
 
     dispose() {

@@ -82,6 +82,11 @@
                         <span><i class="ap ap-closed">&times;</i>Closed</span>
                         <span><i class="ap ap-option"></i>Response option</span>
                     </div>
+                    <div>
+                        <span><i class="cf cf-Predicted">&times;</i>Predicted conflict</span>
+                        <span><i class="cf cf-Active">&times;</i>Active</span>
+                        <span><i class="cf cf-Resolved">&times;</i>Resolved</span>
+                    </div>
                 </div>
             </div>
 
@@ -119,6 +124,7 @@
             <nav id="side-tabs" class="side-tabs" aria-label="Panels">
                 <button type="button" class="pill active" data-pane="flight">Flight</button>
                 <button type="button" class="pill" data-pane="alerts">Alerts <span id="alerts-badge" class="count" hidden></span></button>
+                <button type="button" class="pill" data-pane="conflicts">Conflicts <span id="conflicts-badge" class="count" hidden></span></button>
                 <button type="button" class="pill" data-pane="ops">Operations</button>
             </nav>
 
@@ -134,6 +140,14 @@
                 <section class="panel">
                     <h2>Co-workers online</h2>
                     <ul class="people" id="coworkers"></ul>
+                </section>
+            </div>
+
+            <div class="pane" data-pane="conflicts" hidden>
+                <section class="panel">
+                    <h2>Traffic conflicts</h2>
+                    <p id="conflict-summary" class="muted"></p>
+                    <ul class="conflicts" id="conflict-list"></ul>
                 </section>
             </div>
 
@@ -190,6 +204,7 @@
     <script src="js/compass-rose.js"></script>
     <script src="js/flight-hud.js"></script>
     <script src="js/follow-controls.js"></script>
+    <script src="js/conflict-panel.js"></script>
     <script src="js/dispatcher.js"></script>
 </body>
 </html>
