@@ -5,4 +5,5 @@ obj/
 *.db-wal
 .vs/
 *.user
-models/*.glb
+
+*.glb
